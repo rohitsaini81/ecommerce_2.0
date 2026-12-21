@@ -76,6 +76,7 @@ export interface OrderDTO {
   couponCode: string | null;
   totalAmount: number;
   paymentMethod: string;
+  currency: string;
   shippingName: string;
   shippingAddress: string;
   shippingCity: string;

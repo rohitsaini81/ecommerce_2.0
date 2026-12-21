@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { clearCart } from "@/store/cartSlice";
+import { useAppSelector } from "@/store/hooks";
 import { useAuth } from "@/components/StoreProvider";
 import { FREE_SHIPPING_THRESHOLD, STANDARD_SHIPPING_COST } from "@/lib/pricing";
 import type { AddressDTO } from "@/lib/types";
@@ -12,16 +11,16 @@ import type { AddressDTO } from "@/lib/types";
 export function CheckoutView() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const dispatch = useAppDispatch();
-  const { user, loading } = useAuth();
+  const { user, loading, refreshAuth } = useAuth();
   const cartItems = useAppSelector((state) => state.cart.items);
 
   const [shippingName, setShippingName] = useState("");
   const [shippingAddress, setShippingAddress] = useState("");
   const [shippingCity, setShippingCity] = useState("");
   const [shippingPostal, setShippingPostal] = useState("");
-  const [shippingCountry, setShippingCountry] = useState("United States");
-  const [paymentMethod, setPaymentMethod] = useState<"card" | "cod" | "paypal">("card");
+  const [shippingCountry, setShippingCountry] = useState("India");
+  const locked = useRef(false);
+  const requestKey = useRef<string | null>(null);
   const [saveAddress, setSaveAddress] = useState(false);
 
   const [couponCode, setCouponCode] = useState(searchParams.get("coupon") ?? "");
@@ -130,6 +129,7 @@ export function CheckoutView() {
 
   const handlePlaceOrder = async (e: FormEvent) => {
     e.preventDefault();
+    if (locked.current) return;
     setError(null);
     if (!user) {
       router.push("/login?next=/checkout");
@@ -140,8 +140,11 @@ export function CheckoutView() {
       return;
     }
 
+    locked.current = true;
     setSubmitting(true);
     try {
+      requestKey.current ??= sessionStorage.getItem(`checkout-key-${user.id}`) || crypto.randomUUID();
+      sessionStorage.setItem(`checkout-key-${user.id}`, requestKey.current);
       if (saveAddress) {
         await fetch("/api/addresses", {
           method: "POST",
@@ -167,13 +170,8 @@ export function CheckoutView() {
           shippingCity,
           shippingPostal,
           shippingCountry,
-          paymentMethod,
+          idempotencyKey: requestKey.current,
           couponCode: appliedCoupon?.code ?? "",
-          items: cartItems.map((i) => ({
-            id: i.id,
-            size: i.size || "One Size",
-            quantity: i.quantity,
-          })),
         }),
       });
       const data = await res.json();
@@ -182,11 +180,14 @@ export function CheckoutView() {
         return;
       }
 
-      dispatch(clearCart());
-      router.push(`/orders/${data.order.id}?confirmed=1`);
+      sessionStorage.removeItem(`checkout-key-${user.id}`);
+      requestKey.current = null;
+      await refreshAuth();
+      router.push(`/orders/${data.order.id}`);
     } catch {
       setError("Network error while completing checkout.");
     } finally {
+      locked.current = false;
       setSubmitting(false);
     }
   };
@@ -226,6 +227,7 @@ export function CheckoutView() {
           <Link href="/items/all-items" className="wp-button mt-6">
             Shop Now
           </Link>
+          <Link href="/user-profile" className="block mt-4 underline">Resume a pending order</Link>
         </div>
       </main>
     );
@@ -349,32 +351,9 @@ export function CheckoutView() {
             Save this address to my profile
           </label>
 
-          <div className="border-t border-neutral-200 pt-5">
-            <p className="text-xs uppercase tracking-wider font-brand-mono text-neutral-500 mb-3">
-              Payment Method (Demo Checkout)
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[
-                { id: "card", label: "Credit / Debit Card" },
-                { id: "paypal", label: "PayPal" },
-                { id: "cod", label: "Cash on Delivery" },
-              ].map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  onClick={() =>
-                    setPaymentMethod(option.id as "card" | "cod" | "paypal")
-                  }
-                  className={`p-3 rounded-lg border text-sm font-semibold font-brand-mono cursor-pointer ${
-                    paymentMethod === option.id
-                      ? "border-black bg-black text-white"
-                      : "border-neutral-300 bg-white text-neutral-700 hover:border-black"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+          <div className="border-t border-neutral-200 pt-5 text-sm">
+            Pay securely with Razorpay. Available payment methods appear in checkout.
+            Your order is confirmed only after the server verifies payment.
           </div>
         </section>
 
@@ -403,7 +382,7 @@ export function CheckoutView() {
                   </div>
                 </div>
                 <span className="font-brand-mono font-semibold shrink-0">
-                  ${(item.price * item.quantity).toFixed(2)}
+                  ₹{(item.price * item.quantity).toFixed(2)}
                 </span>
               </div>
             ))}
@@ -432,23 +411,23 @@ export function CheckoutView() {
           <div className="space-y-2 text-sm font-brand-mono pt-2 border-t border-neutral-200">
             <div className="flex justify-between">
               <span className="text-neutral-600">Subtotal</span>
-              <span>${subtotal.toFixed(2)}</span>
+              <span>₹{subtotal.toFixed(2)}</span>
             </div>
             {discountAmount > 0 && (
               <div className="flex justify-between text-green-700">
                 <span>Discount ({appliedCoupon?.code})</span>
-                <span>-${discountAmount.toFixed(2)}</span>
+                <span>-₹{discountAmount.toFixed(2)}</span>
               </div>
             )}
             <div className="flex justify-between">
               <span className="text-neutral-600">Shipping</span>
               <span className={shippingCost === 0 ? "text-green-700" : ""}>
-                {shippingCost === 0 ? "Free" : `$${shippingCost.toFixed(2)}`}
+                {shippingCost === 0 ? "Free" : `₹${shippingCost.toFixed(2)}`}
               </span>
             </div>
             <div className="flex justify-between font-bold text-base pt-2 border-t border-neutral-200">
               <span>Total</span>
-              <span>${grandTotal.toFixed(2)}</span>
+              <span>₹{grandTotal.toFixed(2)}</span>
             </div>
           </div>
 
@@ -458,11 +437,11 @@ export function CheckoutView() {
             className="w-full h-12 rounded-lg bg-[#4CAF50] hover:bg-[#43a047] disabled:bg-neutral-300 text-white font-bold font-brand-mono cursor-pointer"
           >
             {submitting
-              ? "Placing Order..."
-              : `Place Order ($${grandTotal.toFixed(2)})`}
+              ? "Preparing order…"
+              : `Review and pay (₹${grandTotal.toFixed(2)})`}
           </button>
           <p className="text-[11px] text-neutral-500 text-center">
-            No real payment is charged in this demo store.
+            The final amount is calculated securely when your order is created.
           </p>
         </aside>
       </form>
