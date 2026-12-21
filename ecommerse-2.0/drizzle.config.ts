@@ -1,10 +1,12 @@
+import { existsSync } from "node:fs";
+if (existsSync(".env")) process.loadEnvFile(".env");
 import { defineConfig } from "drizzle-kit";
 
 export default defineConfig({
   schema: "./db/schema.ts",
   out: "./drizzle",
-  dialect: "sqlite",
+  dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "./data/world-peace.db",
+    url: process.env.DATABASE_URL!,
   },
 });

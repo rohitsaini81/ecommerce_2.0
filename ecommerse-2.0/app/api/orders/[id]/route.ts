@@ -21,23 +21,21 @@ export async function GET(
 
   const order =
     user.role === "admin"
-      ? db.select().from(orders).where(eq(orders.id, orderId)).limit(1).get()
-      : db
+      ? (await db.select().from(orders).where(eq(orders.id, orderId)).limit(1))[0]
+      : (await db
           .select()
           .from(orders)
           .where(and(eq(orders.id, orderId), eq(orders.userId, user.id)))
-          .limit(1)
-          .get();
+          .limit(1))[0];
 
   if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
 
-  const items = db
+  const items = (await db
     .select()
     .from(orderItems)
-    .where(eq(orderItems.orderId, order.id))
-    .all();
+    .where(eq(orderItems.orderId, order.id)));
 
   return NextResponse.json({
     order: { ...order, createdAt: order.createdAt.toISOString(), items },
@@ -59,12 +57,11 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid order ID" }, { status: 400 });
   }
 
-  const order = db
+  const order = (await db
     .select()
     .from(orders)
     .where(and(eq(orders.id, orderId), eq(orders.userId, user.id)))
-    .limit(1)
-    .get();
+    .limit(1))[0];
 
   if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
@@ -77,29 +74,26 @@ export async function PATCH(
     );
   }
 
-  const updatedOrder = db.transaction((tx) => {
-    const items = tx
+  const updatedOrder = (await db.transaction(async (tx) => {
+    const items = (await tx
       .select()
       .from(orderItems)
-      .where(eq(orderItems.orderId, order.id))
-      .all();
+      .where(eq(orderItems.orderId, order.id)));
 
     for (const item of items) {
-      tx.update(products)
+      (await tx.update(products)
         .set({ stock: sql`${products.stock} + ${item.quantity}` })
-        .where(eq(products.id, item.productId))
-        .run();
+        .where(eq(products.id, item.productId)));
     }
 
-    const updated = tx
+    const updated = (await tx
       .update(orders)
       .set({ status: "cancelled" })
       .where(eq(orders.id, order.id))
-      .returning()
-      .get();
+      .returning())[0];
 
     return { ...updated, createdAt: updated.createdAt.toISOString(), items };
-  });
+  }));
 
   return NextResponse.json({ order: updatedOrder });
 }

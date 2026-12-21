@@ -1,38 +1,41 @@
 import { relations } from "drizzle-orm";
 import {
-  sqliteTable,
+  pgTable,
   integer,
+  bigint,
+  boolean,
+  timestamp,
+  numeric,
   text,
-  real,
   uniqueIndex,
-} from "drizzle-orm/sqlite-core";
+} from "drizzle-orm/pg-core";
 
-export const users = sqliteTable("users", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const users = pgTable("users", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   phone: text("phone"),
   role: text("role").notNull().default("customer"),
-  createdAt: integer("created_at", { mode: "timestamp" })
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
-    .$defaultFn(() => new Date()),
+    .defaultNow(),
 });
 
-export const sessions = sqliteTable("sessions", {
+export const sessions = pgTable("sessions", {
   id: text("id").primaryKey(),
-  userId: integer("user_id")
+  userId: bigint("user_id", { mode: "number" })
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
-  createdAt: integer("created_at", { mode: "timestamp" })
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
-    .$defaultFn(() => new Date()),
+    .defaultNow(),
 });
 
-export const addresses = sqliteTable("addresses", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  userId: integer("user_id")
+export const addresses = pgTable("addresses", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+  userId: bigint("user_id", { mode: "number" })
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   label: text("label").notNull().default("Home"),
@@ -42,43 +45,43 @@ export const addresses = sqliteTable("addresses", {
   postalCode: text("postal_code").notNull(),
   country: text("country").notNull().default("United States"),
   phone: text("phone"),
-  isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
-  createdAt: integer("created_at", { mode: "timestamp" })
+  isDefault: boolean("is_default").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
-    .$defaultFn(() => new Date()),
+    .defaultNow(),
 });
 
-export const products = sqliteTable("products", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const products = pgTable("products", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
   slug: text("slug").notNull().unique(),
   title: text("title").notNull(),
   category: text("category").notNull(),
-  price: real("price").notNull(),
+  price: numeric("price", { precision: 10, scale: 2, mode: "number" }).notNull(),
   description: text("description").notNull(),
   imageUrl: text("image_url").notNull(),
   sizes: text("sizes").notNull().default("One Size"),
   stock: integer("stock").notNull().default(25),
-  featured: integer("featured", { mode: "boolean" }).notNull().default(false),
-  createdAt: integer("created_at", { mode: "timestamp" })
+  featured: boolean("featured").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
-    .$defaultFn(() => new Date()),
+    .defaultNow(),
 });
 
-export const cartItems = sqliteTable(
+export const cartItems = pgTable(
   "cart_items",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    userId: integer("user_id")
+    id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    userId: bigint("user_id", { mode: "number" })
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    productId: integer("product_id")
+    productId: bigint("product_id", { mode: "number" })
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
     size: text("size").notNull().default("One Size"),
     quantity: integer("quantity").notNull().default(1),
-    createdAt: integer("created_at", { mode: "timestamp" })
+    createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
-      .$defaultFn(() => new Date()),
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex("cart_items_user_product_size_idx").on(
@@ -89,115 +92,115 @@ export const cartItems = sqliteTable(
   ]
 );
 
-export const wishlistItems = sqliteTable(
+export const wishlistItems = pgTable(
   "wishlist_items",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    userId: integer("user_id")
+    id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    userId: bigint("user_id", { mode: "number" })
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    productId: integer("product_id")
+    productId: bigint("product_id", { mode: "number" })
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
-    createdAt: integer("created_at", { mode: "timestamp" })
+    createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
-      .$defaultFn(() => new Date()),
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex("wishlist_user_product_idx").on(table.userId, table.productId),
   ]
 );
 
-export const reviews = sqliteTable(
+export const reviews = pgTable(
   "reviews",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    productId: integer("product_id")
+    id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    productId: bigint("product_id", { mode: "number" })
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
-    userId: integer("user_id")
+    userId: bigint("user_id", { mode: "number" })
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     authorName: text("author_name").notNull(),
     rating: integer("rating").notNull(),
     title: text("title").notNull(),
     comment: text("comment").notNull(),
-    createdAt: integer("created_at", { mode: "timestamp" })
+    createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
-      .$defaultFn(() => new Date()),
+      .defaultNow(),
   },
   (table) => [
     uniqueIndex("reviews_user_product_idx").on(table.userId, table.productId),
   ]
 );
 
-export const coupons = sqliteTable("coupons", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const coupons = pgTable("coupons", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
   code: text("code").notNull().unique(),
   discountType: text("discount_type").notNull(), // "percent" | "fixed" | "shipping"
-  discountValue: real("discount_value").notNull(),
-  minOrderAmount: real("min_order_amount").notNull().default(0),
-  active: integer("active", { mode: "boolean" }).notNull().default(true),
-  createdAt: integer("created_at", { mode: "timestamp" })
+  discountValue: numeric("discount_value", { precision: 10, scale: 2, mode: "number" }).notNull(),
+  minOrderAmount: numeric("min_order_amount", { precision: 10, scale: 2, mode: "number" }).notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
-    .$defaultFn(() => new Date()),
+    .defaultNow(),
 });
 
-export const orders = sqliteTable("orders", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  userId: integer("user_id")
+export const orders = pgTable("orders", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+  userId: bigint("user_id", { mode: "number" })
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   status: text("status").notNull().default("confirmed"),
-  subtotal: real("subtotal").notNull().default(0),
-  shippingCost: real("shipping_cost").notNull().default(0),
-  discountAmount: real("discount_amount").notNull().default(0),
+  subtotal: numeric("subtotal", { precision: 10, scale: 2, mode: "number" }).notNull().default(0),
+  shippingCost: numeric("shipping_cost", { precision: 10, scale: 2, mode: "number" }).notNull().default(0),
+  discountAmount: numeric("discount_amount", { precision: 10, scale: 2, mode: "number" }).notNull().default(0),
   couponCode: text("coupon_code"),
-  totalAmount: real("total_amount").notNull(),
+  totalAmount: numeric("total_amount", { precision: 10, scale: 2, mode: "number" }).notNull(),
   paymentMethod: text("payment_method").notNull().default("card"),
   shippingName: text("shipping_name").notNull().default(""),
   shippingAddress: text("shipping_address").notNull().default(""),
   shippingCity: text("shipping_city").notNull().default(""),
   shippingPostal: text("shipping_postal").notNull().default(""),
   shippingCountry: text("shipping_country").notNull().default("United States"),
-  createdAt: integer("created_at", { mode: "timestamp" })
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
-    .$defaultFn(() => new Date()),
+    .defaultNow(),
 });
 
-export const orderItems = sqliteTable("order_items", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  orderId: integer("order_id")
+export const orderItems = pgTable("order_items", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+  orderId: bigint("order_id", { mode: "number" })
     .notNull()
     .references(() => orders.id, { onDelete: "cascade" }),
-  productId: integer("product_id")
+  productId: bigint("product_id", { mode: "number" })
     .notNull()
     .references(() => products.id),
   title: text("title").notNull(),
-  price: real("price").notNull(),
+  price: numeric("price", { precision: 10, scale: 2, mode: "number" }).notNull(),
   size: text("size").notNull().default("One Size"),
   quantity: integer("quantity").notNull(),
   imageUrl: text("image_url").notNull(),
 });
 
-export const posts = sqliteTable("posts", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const posts = pgTable("posts", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
   slug: text("slug").notNull().unique(),
   title: text("title").notNull(),
   excerpt: text("excerpt").notNull(),
   content: text("content").notNull(),
   imageUrl: text("image_url").notNull(),
-  publishedAt: integer("published_at", { mode: "timestamp" })
+  publishedAt: timestamp("published_at", { withTimezone: true })
     .notNull()
-    .$defaultFn(() => new Date()),
+    .defaultNow(),
 });
 
-export const newsletterSubscribers = sqliteTable("newsletter_subscribers", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const newsletterSubscribers = pgTable("newsletter_subscribers", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
   email: text("email").notNull().unique(),
-  createdAt: integer("created_at", { mode: "timestamp" })
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
-    .$defaultFn(() => new Date()),
+    .defaultNow(),
 });
 
 // Drizzle Relations (enables db.query.*.findMany({ with: ... }))

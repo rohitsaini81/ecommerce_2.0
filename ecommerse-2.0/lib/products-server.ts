@@ -13,11 +13,11 @@ export interface ProductFilterOptions {
   featuredOnly?: boolean;
 }
 
-export function attachRatings(rows: Array<typeof products.$inferSelect>): ProductDTO[] {
+export async function attachRatings(rows: Array<typeof products.$inferSelect>): Promise<ProductDTO[]> {
   if (rows.length === 0) return [];
   const productIds = rows.map((r) => r.id);
 
-  const ratingRows = db
+  const ratingRows = (await db
     .select({
       productId: reviews.productId,
       avgRating: sql<number>`avg(${reviews.rating})`,
@@ -25,8 +25,7 @@ export function attachRatings(rows: Array<typeof products.$inferSelect>): Produc
     })
     .from(reviews)
     .where(inArray(reviews.productId, productIds))
-    .groupBy(reviews.productId)
-    .all();
+    .groupBy(reviews.productId));
 
   const ratingMap = new Map(
     ratingRows.map((r) => [
@@ -57,7 +56,7 @@ export function attachRatings(rows: Array<typeof products.$inferSelect>): Produc
   });
 }
 
-export function queryProducts(options: ProductFilterOptions = {}): ProductDTO[] {
+export async function queryProducts(options: ProductFilterOptions = {}): Promise<ProductDTO[]> {
   const conditions = [];
 
   const category = options.category
@@ -117,51 +116,48 @@ export function queryProducts(options: ProductFilterOptions = {}): ProductDTO[] 
 
   const rows =
     conditions.length > 0
-      ? db
+      ? (await db
           .select()
           .from(products)
           .where(and(...conditions))
-          .orderBy(orderByClause)
-          .all()
-      : db.select().from(products).orderBy(orderByClause).all();
+          .orderBy(orderByClause))
+      : (await db.select().from(products).orderBy(orderByClause));
 
-  return attachRatings(rows);
+  return (await attachRatings(rows));
 }
 
-export function getProductByIdOrSlug(idOrSlug: string): ProductDTO | null {
+export async function getProductByIdOrSlug(idOrSlug: string): Promise<ProductDTO | null> {
   const numericId = Number(idOrSlug);
   const row =
     Number.isInteger(numericId) && numericId > 0
-      ? db.select().from(products).where(eq(products.id, numericId)).limit(1).get()
-      : db.select().from(products).where(eq(products.slug, idOrSlug)).limit(1).get();
+      ? (await db.select().from(products).where(eq(products.id, numericId)).limit(1))[0]
+      : (await db.select().from(products).where(eq(products.slug, idOrSlug)).limit(1))[0];
 
   if (!row) return null;
-  return attachRatings([row])[0] ?? null;
+  return (await attachRatings([row]))[0] ?? null;
 }
 
-export function getRelatedProducts(
+export async function getRelatedProducts(
   productId: number,
   category: string,
   limit = 4
-): ProductDTO[] {
-  const sameCategory = db
+): Promise<ProductDTO[]> {
+  const sameCategory = (await db
     .select()
     .from(products)
     .where(and(eq(products.category, category), sql`${products.id} != ${productId}`))
-    .limit(limit)
-    .all();
+    .limit(limit));
 
   if (sameCategory.length >= limit) {
-    return attachRatings(sameCategory);
+    return (await attachRatings(sameCategory));
   }
 
   const existingIds = [productId, ...sameCategory.map((p) => p.id)];
-  const extras = db
+  const extras = (await db
     .select()
     .from(products)
     .where(sql`${products.id} NOT IN (${sql.join(existingIds.map((i) => sql`${i}`), sql`, `)})`)
-    .limit(limit - sameCategory.length)
-    .all();
+    .limit(limit - sameCategory.length));
 
-  return attachRatings([...sameCategory, ...extras]);
+  return (await attachRatings([...sameCategory, ...extras]));
 }

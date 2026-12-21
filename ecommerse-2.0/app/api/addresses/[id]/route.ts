@@ -29,21 +29,19 @@ export async function PATCH(
     );
   }
 
-  const updated = db.transaction((tx) => {
+  const updated = (await db.transaction(async (tx) => {
     if (parsed.data.isDefault) {
-      tx.update(addresses)
+      (await tx.update(addresses)
         .set({ isDefault: false })
-        .where(eq(addresses.userId, user.id))
-        .run();
+        .where(eq(addresses.userId, user.id)));
     }
 
-    return tx
+    return (await tx
       .update(addresses)
       .set(parsed.data)
       .where(and(eq(addresses.id, addrId), eq(addresses.userId, user.id)))
-      .returning()
-      .get();
-  });
+      .returning())[0];
+  }));
 
   if (!updated) {
     return NextResponse.json({ error: "Address not found" }, { status: 404 });
@@ -67,9 +65,8 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid address ID" }, { status: 400 });
   }
 
-  db.delete(addresses)
-    .where(and(eq(addresses.id, addrId), eq(addresses.userId, user.id)))
-    .run();
+  (await db.delete(addresses)
+    .where(and(eq(addresses.id, addrId), eq(addresses.userId, user.id))));
 
   return NextResponse.json({ success: true });
 }

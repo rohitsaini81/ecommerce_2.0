@@ -5,8 +5,8 @@ import { cartItems, products } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { updateCartQtySchema } from "@/lib/validation";
 
-function getUserCartItems(userId: number) {
-  return db
+async function getUserCartItems(userId: number) {
+  return (await db
     .select({
       id: products.id,
       title: products.title,
@@ -18,8 +18,7 @@ function getUserCartItems(userId: number) {
     })
     .from(cartItems)
     .innerJoin(products, eq(cartItems.productId, products.id))
-    .where(eq(cartItems.userId, userId))
-    .all();
+    .where(eq(cartItems.userId, userId)));
 }
 
 export async function PATCH(
@@ -47,17 +46,16 @@ export async function PATCH(
   }
 
   if (parsed.data.quantity <= 0) {
-    db.delete(cartItems)
+    (await db.delete(cartItems)
       .where(
         and(
           eq(cartItems.userId, user.id),
           eq(cartItems.productId, pid),
           eq(cartItems.size, parsed.data.size)
         )
-      )
-      .run();
+      ));
   } else {
-    db.update(cartItems)
+    (await db.update(cartItems)
       .set({ quantity: parsed.data.quantity })
       .where(
         and(
@@ -65,11 +63,10 @@ export async function PATCH(
           eq(cartItems.productId, pid),
           eq(cartItems.size, parsed.data.size)
         )
-      )
-      .run();
+      ));
   }
 
-  return NextResponse.json({ items: getUserCartItems(user.id) });
+  return NextResponse.json({ items: (await getUserCartItems(user.id)) });
 }
 
 export async function DELETE(
@@ -91,20 +88,18 @@ export async function DELETE(
   const size = url.searchParams.get("size");
 
   if (size) {
-    db.delete(cartItems)
+    (await db.delete(cartItems)
       .where(
         and(
           eq(cartItems.userId, user.id),
           eq(cartItems.productId, pid),
           eq(cartItems.size, size)
         )
-      )
-      .run();
+      ));
   } else {
-    db.delete(cartItems)
-      .where(and(eq(cartItems.userId, user.id), eq(cartItems.productId, pid)))
-      .run();
+    (await db.delete(cartItems)
+      .where(and(eq(cartItems.userId, user.id), eq(cartItems.productId, pid))));
   }
 
-  return NextResponse.json({ items: getUserCartItems(user.id) });
+  return NextResponse.json({ items: (await getUserCartItems(user.id)) });
 }

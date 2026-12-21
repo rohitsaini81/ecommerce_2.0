@@ -5,8 +5,8 @@ import { cartItems, products } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { mergeCartSchema } from "@/lib/validation";
 
-function getUserCartItems(userId: number) {
-  return db
+async function getUserCartItems(userId: number) {
+  return (await db
     .select({
       id: products.id,
       title: products.title,
@@ -18,8 +18,7 @@ function getUserCartItems(userId: number) {
     })
     .from(cartItems)
     .innerJoin(products, eq(cartItems.productId, products.id))
-    .where(eq(cartItems.userId, userId))
-    .all();
+    .where(eq(cartItems.userId, userId)));
 }
 
 export async function POST(request: Request) {
@@ -37,18 +36,17 @@ export async function POST(request: Request) {
     );
   }
 
-  db.transaction((tx) => {
+  (await db.transaction(async (tx) => {
     for (const incoming of parsed.data.items) {
-      const product = tx
+      const product = (await tx
         .select({ id: products.id, stock: products.stock })
         .from(products)
         .where(eq(products.id, incoming.id))
-        .limit(1)
-        .get();
+        .limit(1))[0];
 
       if (!product || product.stock < 1) continue;
 
-      const existing = tx
+      const existing = (await tx
         .select()
         .from(cartItems)
         .where(
@@ -58,27 +56,24 @@ export async function POST(request: Request) {
             eq(cartItems.size, incoming.size)
           )
         )
-        .limit(1)
-        .get();
+        .limit(1))[0];
 
       if (existing) {
         const nextQty = Math.min(product.stock, existing.quantity + incoming.quantity);
-        tx.update(cartItems)
+        (await tx.update(cartItems)
           .set({ quantity: nextQty })
-          .where(eq(cartItems.id, existing.id))
-          .run();
+          .where(eq(cartItems.id, existing.id)));
       } else {
-        tx.insert(cartItems)
+        (await tx.insert(cartItems)
           .values({
             userId: user.id,
             productId: incoming.id,
             size: incoming.size,
             quantity: Math.min(product.stock, incoming.quantity),
-          })
-          .run();
+          }));
       }
     }
-  });
+  }));
 
-  return NextResponse.json({ items: getUserCartItems(user.id) });
+  return NextResponse.json({ items: (await getUserCartItems(user.id)) });
 }

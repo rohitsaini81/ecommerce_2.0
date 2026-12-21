@@ -18,12 +18,11 @@ export async function POST(request: Request) {
     }
 
     const email = parsed.data.email.toLowerCase();
-    const user = db
+    const user = (await db
       .select()
       .from(users)
       .where(eq(users.email, email))
-      .limit(1)
-      .get();
+      .limit(1))[0];
 
     if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
       return NextResponse.json(

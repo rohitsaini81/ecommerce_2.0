@@ -20,7 +20,7 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const updated = db
+  const updated = (await db
     .update(users)
     .set({
       name: parsed.data.name,
@@ -33,8 +33,7 @@ export async function PATCH(request: Request) {
       email: users.email,
       phone: users.phone,
       role: users.role,
-    })
-    .get();
+    }))[0];
 
   return NextResponse.json({ user: updated });
 }

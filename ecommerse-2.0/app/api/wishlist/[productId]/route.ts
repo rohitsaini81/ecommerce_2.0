@@ -20,20 +20,18 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid product ID" }, { status: 400 });
   }
 
-  db.delete(wishlistItems)
+  (await db.delete(wishlistItems)
     .where(
       and(eq(wishlistItems.userId, user.id), eq(wishlistItems.productId, pid))
-    )
-    .run();
+    ));
 
-  const rows = db
+  const rows = (await db
     .select({ product: products })
     .from(wishlistItems)
     .innerJoin(products, eq(wishlistItems.productId, products.id))
-    .where(eq(wishlistItems.userId, user.id))
-    .all();
+    .where(eq(wishlistItems.userId, user.id)));
 
   return NextResponse.json({
-    items: attachRatings(rows.map((r) => r.product)),
+    items: (await attachRatings(rows.map((r) => r.product))),
   });
 }

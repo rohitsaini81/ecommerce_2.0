@@ -25,13 +25,13 @@ async function CategoryProductsContent({
   const maxPriceStr = typeof sp.maxPrice === "string" ? sp.maxPrice : "";
   const maxPrice = maxPriceStr ? Number(maxPriceStr) : undefined;
 
-  const products = queryProducts({
+  const products = (await queryProducts({
     category: activeCategory,
     query: q,
     sort,
     inStockOnly,
     maxPrice,
-  });
+  }));
 
   return (
     <ItemsCatalog

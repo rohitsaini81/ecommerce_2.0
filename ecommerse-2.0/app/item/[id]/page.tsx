@@ -15,24 +15,23 @@ async function ItemDetailContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const product = getProductByIdOrSlug(id);
+  const product = (await getProductByIdOrSlug(id));
 
   if (!product) {
     notFound();
   }
 
-  const productReviews = db
+  const productReviews = (await db
     .select()
     .from(reviews)
     .where(eq(reviews.productId, product.id))
-    .orderBy(desc(reviews.createdAt))
-    .all()
+    .orderBy(desc(reviews.createdAt)))
     .map((r) => ({
       ...r,
       createdAt: r.createdAt.toISOString(),
     }));
 
-  const relatedProducts = getRelatedProducts(product.id, product.category, 4);
+  const relatedProducts = (await getRelatedProducts(product.id, product.category, 4));
 
   return (
     <ProductPreview

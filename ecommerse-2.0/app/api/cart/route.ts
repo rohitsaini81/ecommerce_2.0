@@ -5,8 +5,8 @@ import { cartItems, products } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { addToCartSchema } from "@/lib/validation";
 
-function getUserCartItems(userId: number) {
-  return db
+async function getUserCartItems(userId: number) {
+  return (await db
     .select({
       id: products.id,
       title: products.title,
@@ -18,8 +18,7 @@ function getUserCartItems(userId: number) {
     })
     .from(cartItems)
     .innerJoin(products, eq(cartItems.productId, products.id))
-    .where(eq(cartItems.userId, userId))
-    .all();
+    .where(eq(cartItems.userId, userId)));
 }
 
 export async function GET() {
@@ -28,7 +27,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  return NextResponse.json({ items: getUserCartItems(user.id) });
+  return NextResponse.json({ items: (await getUserCartItems(user.id)) });
 }
 
 export async function POST(request: Request) {
@@ -48,12 +47,11 @@ export async function POST(request: Request) {
     }
 
     const { productId, size, quantity } = parsed.data;
-    const product = db
+    const product = (await db
       .select({ id: products.id, stock: products.stock })
       .from(products)
       .where(eq(products.id, productId))
-      .limit(1)
-      .get();
+      .limit(1))[0];
 
     if (!product) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
@@ -63,7 +61,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Product is out of stock" }, { status: 400 });
     }
 
-    const existing = db
+    const existing = (await db
       .select()
       .from(cartItems)
       .where(
@@ -73,27 +71,24 @@ export async function POST(request: Request) {
           eq(cartItems.size, size)
         )
       )
-      .limit(1)
-      .get();
+      .limit(1))[0];
 
     if (existing) {
       const nextQty = Math.min(product.stock, existing.quantity + quantity);
-      db.update(cartItems)
+      (await db.update(cartItems)
         .set({ quantity: nextQty })
-        .where(eq(cartItems.id, existing.id))
-        .run();
+        .where(eq(cartItems.id, existing.id)));
     } else {
-      db.insert(cartItems)
+      (await db.insert(cartItems)
         .values({
           userId: user.id,
           productId,
           size,
           quantity: Math.min(product.stock, quantity),
-        })
-        .run();
+        }));
     }
 
-    return NextResponse.json({ items: getUserCartItems(user.id) });
+    return NextResponse.json({ items: (await getUserCartItems(user.id)) });
   } catch (error) {
     console.error("Cart POST error:", error);
     return NextResponse.json(
@@ -109,9 +104,8 @@ export async function DELETE() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  db.delete(cartItems)
-    .where(and(eq(cartItems.userId, user.id)))
-    .run();
+  (await db.delete(cartItems)
+    .where(and(eq(cartItems.userId, user.id))));
 
   return NextResponse.json({ items: [] });
 }

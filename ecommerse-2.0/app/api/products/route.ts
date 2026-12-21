@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const maxPrice = maxPriceRaw !== null && maxPriceRaw !== "" ? Number(maxPriceRaw) : undefined;
 
   try {
-    const rows = queryProducts({
+    const rows = (await queryProducts({
       category,
       query,
       sort,
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       featuredOnly,
       minPrice,
       maxPrice,
-    });
+    }));
 
     return NextResponse.json({ products: rows });
   } catch (error) {

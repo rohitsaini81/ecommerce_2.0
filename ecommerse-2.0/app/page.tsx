@@ -8,7 +8,7 @@ import { queryProducts } from "@/lib/products-server";
 async function getFeaturedProducts() {
   "use cache";
   cacheLife("minutes");
-  return queryProducts({ featuredOnly: true });
+  return (await queryProducts({ featuredOnly: true }));
 }
 
 async function FeaturedSlot() {

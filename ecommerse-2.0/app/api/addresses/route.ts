@@ -11,12 +11,11 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const rows = db
+  const rows = (await db
     .select()
     .from(addresses)
     .where(eq(addresses.userId, user.id))
-    .orderBy(desc(addresses.isDefault), desc(addresses.id))
-    .all();
+    .orderBy(desc(addresses.isDefault), desc(addresses.id)));
 
   return NextResponse.json({ addresses: rows });
 }
@@ -36,15 +35,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const created = db.transaction((tx) => {
+  const created = (await db.transaction(async (tx) => {
     if (parsed.data.isDefault) {
-      tx.update(addresses)
+      (await tx.update(addresses)
         .set({ isDefault: false })
-        .where(eq(addresses.userId, user.id))
-        .run();
+        .where(eq(addresses.userId, user.id)));
     }
 
-    return tx
+    return (await tx
       .insert(addresses)
       .values({
         userId: user.id,
@@ -57,9 +55,8 @@ export async function POST(request: Request) {
         phone: parsed.data.phone || null,
         isDefault: parsed.data.isDefault,
       })
-      .returning()
-      .get();
-  });
+      .returning())[0];
+  }));
 
   return NextResponse.json({ address: created }, { status: 201 });
 }

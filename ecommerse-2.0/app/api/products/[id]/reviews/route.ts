@@ -15,12 +15,11 @@ export async function GET(
     return NextResponse.json({ error: "Invalid product ID" }, { status: 400 });
   }
 
-  const rows = db
+  const rows = (await db
     .select()
     .from(reviews)
     .where(eq(reviews.productId, productId))
-    .orderBy(desc(reviews.createdAt))
-    .all();
+    .orderBy(desc(reviews.createdAt)));
 
   return NextResponse.json({
     reviews: rows.map((r) => ({
@@ -48,12 +47,11 @@ export async function POST(
     return NextResponse.json({ error: "Invalid product ID" }, { status: 400 });
   }
 
-  const product = db
+  const product = (await db
     .select({ id: products.id })
     .from(products)
     .where(eq(products.id, productId))
-    .limit(1)
-    .get();
+    .limit(1))[0];
 
   if (!product) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
@@ -68,7 +66,7 @@ export async function POST(
     );
   }
 
-  const saved = db
+  const saved = (await db
     .insert(reviews)
     .values({
       productId,
@@ -87,8 +85,7 @@ export async function POST(
         comment: parsed.data.comment,
       },
     })
-    .returning()
-    .get();
+    .returning())[0];
 
   return NextResponse.json(
     { review: { ...saved, createdAt: saved.createdAt.toISOString() } },

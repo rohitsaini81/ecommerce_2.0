@@ -16,12 +16,11 @@ export async function POST(request: Request) {
   }
 
   const normalizedCode = parsed.data.code.toUpperCase();
-  const coupon = db
+  const coupon = (await db
     .select()
     .from(coupons)
     .where(eq(coupons.code, normalizedCode))
-    .limit(1)
-    .get();
+    .limit(1))[0];
 
   if (!coupon || !coupon.active) {
     return NextResponse.json(

@@ -28,13 +28,12 @@ export async function createSession(userId: number) {
   const token = randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
 
-  db.insert(sessions)
+  (await db.insert(sessions)
     .values({
       id: token,
       userId,
       expiresAt,
-    })
-    .run();
+    }));
 
   const headerStore = await headers();
   const proto = headerStore.get("x-forwarded-proto");
@@ -58,7 +57,7 @@ export async function destroySession() {
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
   if (token) {
-    db.delete(sessions).where(eq(sessions.id, token)).run();
+    (await db.delete(sessions).where(eq(sessions.id, token)));
   }
 
   cookieStore.delete(SESSION_COOKIE_NAME);
@@ -79,7 +78,7 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
   if (!token) return null;
 
   const now = new Date();
-  const rows = db
+  const rows = (await db
     .select({
       id: users.id,
       name: users.name,
@@ -91,8 +90,7 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
     .where(and(eq(sessions.id, token), gt(sessions.expiresAt, now)))
-    .limit(1)
-    .all();
+    .limit(1));
 
   return rows[0] ?? null;
 }

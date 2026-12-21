@@ -15,12 +15,11 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.toLowerCase();
-  const existing = db
+  const existing = (await db
     .select({ id: newsletterSubscribers.id })
     .from(newsletterSubscribers)
     .where(eq(newsletterSubscribers.email, email))
-    .limit(1)
-    .get();
+    .limit(1))[0];
 
   if (existing) {
     return NextResponse.json({
@@ -29,7 +28,7 @@ export async function POST(request: Request) {
     });
   }
 
-  db.insert(newsletterSubscribers).values({ email }).run();
+  (await db.insert(newsletterSubscribers).values({ email }));
 
   return NextResponse.json(
     {

@@ -20,12 +20,11 @@ export async function POST(request: Request) {
     }
 
     const email = parsed.data.email.toLowerCase();
-    const existing = db
+    const existing = (await db
       .select({ id: users.id })
       .from(users)
       .where(eq(users.email, email))
-      .limit(1)
-      .all();
+      .limit(1));
 
     if (existing.length > 0) {
       return NextResponse.json(
@@ -35,7 +34,7 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = hashPassword(parsed.data.password);
-    const created = db
+    const created = (await db
       .insert(users)
       .values({
         name: parsed.data.name,
@@ -50,8 +49,7 @@ export async function POST(request: Request) {
         email: users.email,
         phone: users.phone,
         role: users.role,
-      })
-      .get();
+      }))[0];
 
     await createSession(created.id);
 

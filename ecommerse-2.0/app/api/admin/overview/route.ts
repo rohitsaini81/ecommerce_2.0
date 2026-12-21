@@ -16,31 +16,27 @@ export async function GET() {
     return NextResponse.json({ error: "Admin access required" }, { status: 403 });
   }
 
-  const revenueRow = db
+  const revenueRow = (await db
     .select({
       totalRevenue: sql<number>`coalesce(sum(${orders.totalAmount}), 0)`,
       orderCount: sql<number>`count(*)`,
     })
     .from(orders)
-    .where(ne(orders.status, "cancelled"))
-    .get();
+    .where(ne(orders.status, "cancelled")))[0];
 
-  const productCountRow = db
+  const productCountRow = (await db
     .select({ count: sql<number>`count(*)` })
-    .from(products)
-    .get();
+    .from(products))[0];
 
-  const userCountRow = db
+  const userCountRow = (await db
     .select({ count: sql<number>`count(*)` })
-    .from(users)
-    .get();
+    .from(users))[0];
 
-  const subscriberCountRow = db
+  const subscriberCountRow = (await db
     .select({ count: sql<number>`count(*)` })
-    .from(newsletterSubscribers)
-    .get();
+    .from(newsletterSubscribers))[0];
 
-  const allOrders = db
+  const allOrders = (await db
     .select({
       order: orders,
       customerName: users.name,
@@ -48,17 +44,15 @@ export async function GET() {
     })
     .from(orders)
     .innerJoin(users, eq(orders.userId, users.id))
-    .orderBy(desc(orders.createdAt))
-    .all();
+    .orderBy(desc(orders.createdAt)));
 
   const orderIds = allOrders.map((r) => r.order.id);
   const allItems =
     orderIds.length > 0
-      ? db
+      ? (await db
           .select()
           .from(orderItems)
-          .where(inArray(orderItems.orderId, orderIds))
-          .all()
+          .where(inArray(orderItems.orderId, orderIds)))
       : [];
 
   const itemsByOrder = new Map<number, typeof allItems>();
@@ -68,7 +62,7 @@ export async function GET() {
     itemsByOrder.set(item.orderId, bucket);
   }
 
-  const allProducts = db.select().from(products).orderBy(desc(products.id)).all();
+  const allProducts = (await db.select().from(products).orderBy(desc(products.id)));
 
   return NextResponse.json({
     stats: {

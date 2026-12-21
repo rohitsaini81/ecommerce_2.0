@@ -26,12 +26,11 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
   }
 
-  const updated = db
+  const updated = (await db
     .update(orders)
     .set({ status: parsed.data.status })
     .where(eq(orders.id, orderId))
-    .returning()
-    .get();
+    .returning())[0];
 
   if (!updated) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });

@@ -12,23 +12,21 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userOrders = db
+  const userOrders = (await db
     .select()
     .from(orders)
     .where(eq(orders.userId, user.id))
-    .orderBy(desc(orders.createdAt))
-    .all();
+    .orderBy(desc(orders.createdAt)));
 
   if (userOrders.length === 0) {
     return NextResponse.json({ orders: [] });
   }
 
   const orderIds = userOrders.map((o) => o.id);
-  const allItems = db
+  const allItems = (await db
     .select()
     .from(orderItems)
-    .where(inArray(orderItems.orderId, orderIds))
-    .all();
+    .where(inArray(orderItems.orderId, orderIds)));
 
   const itemsByOrder = new Map<number, typeof allItems>();
   for (const item of allItems) {
@@ -67,7 +65,7 @@ export async function POST(request: Request) {
 
     const checkoutData = parsed.data;
 
-    let resolvedItems = db
+    let resolvedItems = (await db
       .select({
         productId: products.id,
         title: products.title,
@@ -79,11 +77,10 @@ export async function POST(request: Request) {
       })
       .from(cartItems)
       .innerJoin(products, eq(cartItems.productId, products.id))
-      .where(eq(cartItems.userId, user.id))
-      .all();
+      .where(eq(cartItems.userId, user.id)));
 
     if (resolvedItems.length === 0 && checkoutData.items && checkoutData.items.length > 0) {
-      const dbProducts = db
+      const dbProducts = (await db
         .select()
         .from(products)
         .where(
@@ -91,8 +88,7 @@ export async function POST(request: Request) {
             products.id,
             checkoutData.items.map((i) => i.id)
           )
-        )
-        .all();
+        ));
 
       const productMap = new Map(dbProducts.map((p) => [p.id, p]));
       resolvedItems = checkoutData.items
@@ -147,26 +143,24 @@ export async function POST(request: Request) {
     );
 
     const coupon = checkoutData.couponCode
-      ? db
+      ? (await db
           .select()
           .from(coupons)
           .where(eq(coupons.code, checkoutData.couponCode.toUpperCase()))
-          .limit(1)
-          .get() ?? null
+          .limit(1))[0] ?? null
       : null;
 
     const totals = calculateOrderTotals(subtotal, coupon);
 
-    const createdOrder = db.transaction((tx) => {
+    const createdOrder = (await db.transaction(async (tx) => {
       // Decrement stock safely
       for (const [productId, requestedQty] of qtyByProduct.entries()) {
-        tx.update(products)
+        (await tx.update(products)
           .set({ stock: sql`${products.stock} - ${requestedQty}` })
-          .where(eq(products.id, productId))
-          .run();
+          .where(eq(products.id, productId)));
       }
 
-      const order = tx
+      const order = (await tx
         .insert(orders)
         .values({
           userId: user.id,
@@ -183,11 +177,10 @@ export async function POST(request: Request) {
           shippingPostal: checkoutData.shippingPostal,
           shippingCountry: checkoutData.shippingCountry,
         })
-        .returning()
-        .get();
+        .returning())[0];
 
-      const insertedItems = resolvedItems.map((item) =>
-        tx
+      const insertedItems = await Promise.all(resolvedItems.map(async (item) =>
+        (await tx
           .insert(orderItems)
           .values({
             orderId: order.id,
@@ -198,18 +191,17 @@ export async function POST(request: Request) {
             quantity: item.quantity,
             imageUrl: item.imageUrl,
           })
-          .returning()
-          .get()
-      );
+          .returning())[0]
+      ));
 
-      tx.delete(cartItems).where(eq(cartItems.userId, user.id)).run();
+      (await tx.delete(cartItems).where(eq(cartItems.userId, user.id)));
 
       return {
         ...order,
         createdAt: order.createdAt.toISOString(),
         items: insertedItems,
       };
-    });
+    }));
 
     return NextResponse.json({ order: createdOrder }, { status: 201 });
   } catch (error) {

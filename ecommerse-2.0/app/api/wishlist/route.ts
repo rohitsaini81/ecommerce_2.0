@@ -5,15 +5,14 @@ import { products, wishlistItems } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { attachRatings } from "@/lib/products-server";
 
-function getUserWishlist(userId: number) {
-  const rows = db
+async function getUserWishlist(userId: number) {
+  const rows = (await db
     .select({ product: products })
     .from(wishlistItems)
     .innerJoin(products, eq(wishlistItems.productId, products.id))
-    .where(eq(wishlistItems.userId, userId))
-    .all();
+    .where(eq(wishlistItems.userId, userId)));
 
-  return attachRatings(rows.map((r) => r.product));
+  return (await attachRatings(rows.map((r) => r.product)));
 }
 
 export async function GET() {
@@ -21,7 +20,7 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ items: [] }, { status: 200 });
   }
-  return NextResponse.json({ items: getUserWishlist(user.id) });
+  return NextResponse.json({ items: (await getUserWishlist(user.id)) });
 }
 
 export async function POST(request: Request) {
@@ -39,20 +38,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid product ID" }, { status: 400 });
   }
 
-  const exists = db
+  const exists = (await db
     .select({ id: products.id })
     .from(products)
     .where(eq(products.id, productId))
-    .limit(1)
-    .get();
+    .limit(1))[0];
   if (!exists) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
 
-  db.insert(wishlistItems)
+  (await db.insert(wishlistItems)
     .values({ userId: user.id, productId })
-    .onConflictDoNothing()
-    .run();
+    .onConflictDoNothing());
 
-  return NextResponse.json({ items: getUserWishlist(user.id) });
+  return NextResponse.json({ items: (await getUserWishlist(user.id)) });
 }

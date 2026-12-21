@@ -5,11 +5,10 @@ import { posts } from "@/db/schema";
 
 export async function GET() {
   try {
-    const rows = db
+    const rows = (await db
       .select()
       .from(posts)
-      .orderBy(desc(posts.publishedAt))
-      .all();
+      .orderBy(desc(posts.publishedAt)));
     return NextResponse.json({ posts: rows });
   } catch (error) {
     console.error("Posts GET error:", error);

@@ -10,7 +10,7 @@ export async function GET() {
   if (!admin) {
     return NextResponse.json({ error: "Admin access required" }, { status: 403 });
   }
-  const rows = db.select().from(products).orderBy(desc(products.id)).all();
+  const rows = (await db.select().from(products).orderBy(desc(products.id)));
   return NextResponse.json({ products: rows });
 }
 
@@ -30,11 +30,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const created = db
+    const created = (await db
       .insert(products)
       .values(parsed.data)
-      .returning()
-      .get();
+      .returning())[0];
 
     return NextResponse.json({ product: created }, { status: 201 });
   } catch (error) {

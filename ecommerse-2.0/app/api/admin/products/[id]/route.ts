@@ -29,12 +29,11 @@ export async function PATCH(
     );
   }
 
-  const updated = db
+  const updated = (await db
     .update(products)
     .set(parsed.data)
     .where(eq(products.id, pid))
-    .returning()
-    .get();
+    .returning())[0];
 
   if (!updated) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
@@ -59,7 +58,7 @@ export async function DELETE(
   }
 
   try {
-    db.delete(products).where(eq(products.id, pid)).run();
+    (await db.delete(products).where(eq(products.id, pid)));
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json(

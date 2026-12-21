@@ -1,6 +1,6 @@
 import { scryptSync, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { db } from "./index";
+import { db, sqlClient } from "./index";
 import {
   addresses,
   coupons,
@@ -222,27 +222,24 @@ function hashPassword(password: string): string {
 
 async function seed() {
   for (const product of seedProducts) {
-    db.insert(products)
+    (await db.insert(products)
       .values(product)
-      .onConflictDoNothing({ target: products.slug })
-      .run();
+      .onConflictDoNothing({ target: products.slug }));
   }
 
   for (const post of seedPosts) {
-    db.insert(posts)
+    (await db.insert(posts)
       .values(post)
-      .onConflictDoNothing({ target: posts.slug })
-      .run();
+      .onConflictDoNothing({ target: posts.slug }));
   }
 
   for (const coupon of seedCoupons) {
-    db.insert(coupons)
+    (await db.insert(coupons)
       .values(coupon)
-      .onConflictDoNothing({ target: coupons.code })
-      .run();
+      .onConflictDoNothing({ target: coupons.code }));
   }
 
-  db.insert(users)
+  (await db.insert(users)
     .values({
       name: "Demo User",
       email: "demo@worldpeace.shop",
@@ -250,10 +247,9 @@ async function seed() {
       phone: "+1-555-0100",
       role: "customer",
     })
-    .onConflictDoNothing({ target: users.email })
-    .run();
+    .onConflictDoNothing({ target: users.email }));
 
-  db.insert(users)
+  (await db.insert(users)
     .values({
       name: "Store Admin",
       email: "admin@worldpeace.shop",
@@ -261,46 +257,40 @@ async function seed() {
       phone: "+1-555-0199",
       role: "admin",
     })
-    .onConflictDoNothing({ target: users.email })
-    .run();
+    .onConflictDoNothing({ target: users.email }));
 
-  const demoUser = db
+  const demoUser = (await db
     .select()
     .from(users)
     .where(eq(users.email, "demo@worldpeace.shop"))
-    .limit(1)
-    .get();
+    .limit(1))[0];
 
-  const adminUser = db
+  const adminUser = (await db
     .select()
     .from(users)
     .where(eq(users.email, "admin@worldpeace.shop"))
-    .limit(1)
-    .get();
+    .limit(1))[0];
 
-  const firstProduct = db
+  const firstProduct = (await db
     .select()
     .from(products)
     .where(eq(products.slug, "classic-runner-shoes"))
-    .limit(1)
-    .get();
+    .limit(1))[0];
 
-  const teeProduct = db
+  const teeProduct = (await db
     .select()
     .from(products)
     .where(eq(products.slug, "everyday-essential-tee"))
-    .limit(1)
-    .get();
+    .limit(1))[0];
 
   if (demoUser) {
-    const existingAddresses = db
+    const existingAddresses = (await db
       .select()
       .from(addresses)
-      .where(eq(addresses.userId, demoUser.id))
-      .all();
+      .where(eq(addresses.userId, demoUser.id)));
 
     if (existingAddresses.length === 0) {
-      db.insert(addresses)
+      (await db.insert(addresses)
         .values({
           userId: demoUser.id,
           label: "Home",
@@ -311,12 +301,11 @@ async function seed() {
           country: "United States",
           phone: "+1-555-0100",
           isDefault: true,
-        })
-        .run();
+        }));
     }
 
     if (firstProduct) {
-      db.insert(reviews)
+      (await db.insert(reviews)
         .values({
           productId: firstProduct.id,
           userId: demoUser.id,
@@ -326,12 +315,11 @@ async function seed() {
           comment:
             "Wore these straight out of the box for a full day walking downtown. Cushioning feels great and the knit breathes well.",
         })
-        .onConflictDoNothing()
-        .run();
+        .onConflictDoNothing());
     }
 
     if (teeProduct) {
-      db.insert(reviews)
+      (await db.insert(reviews)
         .values({
           productId: teeProduct.id,
           userId: demoUser.id,
@@ -341,13 +329,12 @@ async function seed() {
           comment:
             "Thick soft cotton that holds its collar shape after multiple washes. Already ordered two more colors.",
         })
-        .onConflictDoNothing()
-        .run();
+        .onConflictDoNothing());
     }
   }
 
   if (adminUser && firstProduct) {
-    db.insert(reviews)
+    (await db.insert(reviews)
       .values({
         productId: firstProduct.id,
         userId: adminUser.id,
@@ -357,14 +344,13 @@ async function seed() {
         comment:
           "True to size and super versatile with chinos or shorts. Minimalist branding looks sharp.",
       })
-      .onConflictDoNothing()
-      .run();
+      .onConflictDoNothing());
   }
 
   console.log("Database seeded successfully.");
 }
 
-seed().catch((err) => {
+seed().finally(() => sqlClient.end()).catch((err) => {
   console.error("Seed failed:", err);
   process.exit(1);
 });

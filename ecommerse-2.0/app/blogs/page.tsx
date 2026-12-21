@@ -7,7 +7,7 @@ import { posts } from "@/db/schema";
 async function getPublishedPosts() {
   "use cache";
   cacheLife("hours");
-  return db.select().from(posts).orderBy(desc(posts.publishedAt)).all();
+  return (await db.select().from(posts).orderBy(desc(posts.publishedAt)));
 }
 
 async function NewsstandFeed() {

@@ -9,22 +9,22 @@
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
-    "db:seed": "bun run db/seed.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:seed": "node --env-file=.env --import tsx db/seed.ts",
+    "db:studio": "drizzle-kit studio",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.16.0",
-    "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-redux": "^9.3.2",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "postgres": "^4.3.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
