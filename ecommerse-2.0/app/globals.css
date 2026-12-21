@@ -1,0 +1,325 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+  --font-roboto: "Roboto", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-atkinson-mono: "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-roboto), "Roboto", Arial, sans-serif;
+  --font-mono: var(--font-atkinson-mono), "Atkinson Hyperlegible Mono", monospace;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--background);
+  color: var(--foreground);
+  min-width: 320px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.font-brand-mono {
+  font-family: var(--font-atkinson-mono), "Atkinson Hyperlegible Mono", monospace;
+}
+
+.wp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff;
+  color: #000000;
+  min-width: 115px;
+  height: 46px;
+  padding: 0 22px;
+  transition: background-color 0.25s ease, color 0.25s ease, border-radius 0.25s ease;
+  border: 1px solid #000000;
+  border-radius: 3px;
+  font-size: 15px;
+  font-weight: 700;
+  font-family: var(--font-atkinson-mono), monospace;
+  cursor: pointer;
+}
+
+.wp-button:hover {
+  background-color: #000000;
+  color: #007bff;
+  border-radius: 5px;
+}
+
+.wp-box-shadow {
+  box-shadow: rgba(14, 30, 37, 0.12) 0px 2px 4px 0px,
+    rgba(14, 30, 37, 0.22) 0px 2px 16px 0px;
+}
+
+/* Navbar */
+#navbarmain {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 70px;
+  background-color: #ffffff;
+  padding: 0 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wp-nav-link {
+  padding: 8px 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #333333;
+  cursor: pointer;
+  font-family: var(--font-roboto), "Roboto", sans-serif;
+  transition: color 0.2s ease;
+  white-space: nowrap;
+}
+
+.wp-nav-link:hover {
+  color: #007bff;
+}
+
+/* Hero Carousel */
+.container__slider {
+  position: relative;
+  width: min(86vw, 1240px);
+  height: clamp(280px, 58vh, 560px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  margin: 0 auto;
+  border-radius: 12px;
+  background-color: #111111;
+}
+
+.slider__item {
+  box-sizing: border-box;
+  min-width: 100%;
+  height: 100%;
+  overflow: hidden;
+  transition: transform 0.8s cubic-bezier(0.25, 0.8, 0.25, 1);
+  position: relative;
+}
+
+.slider__item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.slider__btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(0, 0, 0, 0.38);
+  color: #ffffff;
+  border: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  font-size: 22px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease;
+  z-index: 10;
+}
+
+.slider__btn:hover {
+  background: rgba(0, 0, 0, 0.68);
+}
+
+.slider__btn-next {
+  right: 14px;
+}
+
+.slider__btn-prev {
+  left: 14px;
+}
+
+.container__slider__links {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+}
+
+.container__slider__links-small {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.8);
+  border: 1px solid #555;
+  cursor: pointer;
+  transition: background-color 0.3s ease, transform 0.2s ease;
+}
+
+.container__slider__links-small-active {
+  background-color: #000000;
+  transform: scale(1.2);
+}
+
+/* Collection Cards (migrated from Card.css) */
+.wp-collections-grid {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 28px;
+  margin: 40px auto 72px;
+  max-width: 1200px;
+  padding: 0 20px;
+}
+
+.wp-collection-card {
+  position: relative;
+  width: 300px;
+  height: 400px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.18);
+  border-radius: 15px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.wp-collection-card:hover {
+  box-shadow: 0 20px 42px rgba(0, 0, 0, 0.26);
+}
+
+.wp-collection-card .content {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  transition: transform 0.45s ease;
+}
+
+.wp-collection-card:hover .content {
+  transform: translateY(-20px);
+}
+
+.wp-collection-card .imgBx {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.wp-collection-card .imgBx img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wp-collection-card .contentBx {
+  padding: 0 24px;
+  text-align: center;
+}
+
+.wp-collection-card .contentBx h3 {
+  color: rgba(19, 12, 12, 0.82);
+  text-transform: uppercase;
+  font-weight: 600;
+  font-size: 22px;
+  margin: 20px 0 10px;
+  line-height: 1.2em;
+}
+
+.wp-collection-card .contentBx span {
+  display: block;
+  color: rgba(19, 12, 12, 0.6);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  font-family: var(--font-atkinson-mono), monospace;
+}
+
+.wp-collection-card .sci {
+  position: absolute;
+  bottom: 36px;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.wp-collection-card .lineEffect {
+  background-color: rgba(0, 0, 0, 0.65);
+  width: 6px;
+  height: 8px;
+  display: block;
+  border-radius: 10px;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: width 0.45s ease, opacity 0.35s ease, transform 0.35s ease;
+}
+
+.wp-collection-card:hover .lineEffect {
+  width: 12em;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Catalog Item Card (migrated from Items.css) */
+.wp-item-card {
+  background: #ffffff;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 390px;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.wp-item-card:hover {
+  transform: translateY(-4px);
+}
+
+.wp-item-card .detail-part {
+  background-color: #ffffff;
+  transition: transform 0.3s ease;
+}
+
+.wp-item-card:hover .detail-part {
+  transform: translateY(-10px);
+}
+
+/* Mobile drawer animation */
+@keyframes wpSlideIn {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.wp-drawer-animate {
+  animation: wpSlideIn 0.28s ease forwards;
+}
