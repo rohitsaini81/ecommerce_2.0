@@ -362,7 +362,7 @@ export function ProfileView() {
                     {new Date(order.createdAt).toLocaleDateString()}
                   </span>
                   <span className="font-bold font-brand-mono">
-                    ${order.totalAmount.toFixed(2)}
+                    {new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency ?? "USD" }).format(order.totalAmount)}
                   </span>
                 </div>
                 <div className="mt-3 space-y-2">
@@ -382,7 +382,7 @@ export function ProfileView() {
                         </span>
                       </div>
                       <span className="font-brand-mono">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        {new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency ?? "USD" }).format(item.price * item.quantity)}
                       </span>
                     </div>
                   ))}

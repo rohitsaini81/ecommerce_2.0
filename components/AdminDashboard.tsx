@@ -6,7 +6,7 @@ import { useAuth } from "@/components/StoreProvider";
 import type { OrderDTO, ProductDTO } from "@/lib/types";
 
 interface AdminStats {
-  totalRevenue: number;
+  revenueByCurrency: { currency: string; amount: number }[];
   orderCount: number;
   productCount: number;
   customerCount: number;
@@ -72,6 +72,9 @@ export function AdminDashboard() {
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status } : o))
       );
+    } else {
+      const data = await res.json();
+      setError(data.error ?? "Unable to update order");
     }
   };
 
@@ -183,7 +186,7 @@ export function AdminDashboard() {
       {stats && (
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           {[
-            { label: "Revenue", value: `$${stats.totalRevenue.toFixed(2)}` },
+            { label: "Revenue", value: stats.revenueByCurrency.map(r => `${r.currency} ${r.amount.toFixed(2)}`).join(" / ") || "INR 0.00" },
             { label: "Orders", value: String(stats.orderCount) },
             { label: "Products", value: String(stats.productCount) },
             { label: "Customers", value: String(stats.customerCount) },
@@ -263,7 +266,7 @@ export function AdminDashboard() {
                       </p>
                     </td>
                     <td className="p-4 font-brand-mono font-bold">
-                      ${order.totalAmount.toFixed(2)}
+                      {new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency ?? "USD" }).format(order.totalAmount)}
                     </td>
                     <td className="p-4 text-xs text-neutral-500 font-brand-mono">
                       {new Date(order.createdAt).toLocaleDateString()}
@@ -414,7 +417,7 @@ export function AdminDashboard() {
                       {product.category}
                     </td>
                     <td className="p-4 font-brand-mono">
-                      ${product.price.toFixed(2)}
+                      ₹{product.price.toFixed(2)}
                     </td>
                     <td className="p-4">
                       <div className="inline-flex items-center gap-2 font-brand-mono">

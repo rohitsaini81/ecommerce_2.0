@@ -138,7 +138,7 @@ export function CartView() {
 
           {subtotal > 0 && freeShippingRemaining > 0 && (
             <div className="mb-4 p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs font-brand-mono">
-              Add <strong>${freeShippingRemaining.toFixed(2)}</strong> more for
+              Add <strong>₹{freeShippingRemaining.toFixed(2)}</strong> more for
               free standard shipping (or use code <strong>FREESHIP</strong>).
             </div>
           )}
@@ -176,7 +176,7 @@ export function CartView() {
                         {item.title}
                       </Link>
                       <p className="text-sm text-neutral-600 font-brand-mono mt-0.5">
-                        ${item.price.toFixed(2)} each
+                        ₹{item.price.toFixed(2)} each
                       </p>
                     </div>
                   </div>
@@ -217,7 +217,7 @@ export function CartView() {
                     </div>
 
                     <p className="font-bold font-brand-mono min-w-[72px] text-right">
-                      ${(item.price * item.quantity).toFixed(2)}
+                      ₹{(item.price * item.quantity).toFixed(2)}
                     </p>
 
                     <button
@@ -274,24 +274,24 @@ export function CartView() {
           <div className="space-y-2.5 text-sm font-brand-mono pt-1">
             <div className="flex justify-between">
               <span className="text-neutral-600">Subtotal ({totalItems})</span>
-              <span>${subtotal.toFixed(2)}</span>
+              <span>₹{subtotal.toFixed(2)}</span>
             </div>
             {discountAmount > 0 && (
               <div className="flex justify-between text-green-700">
                 <span>Discount ({appliedCoupon?.code})</span>
-                <span>-${discountAmount.toFixed(2)}</span>
+                <span>-₹{discountAmount.toFixed(2)}</span>
               </div>
             )}
             <div className="flex justify-between">
               <span className="text-neutral-600">Shipping</span>
               <span className={shippingCost === 0 ? "text-green-700" : ""}>
-                {shippingCost === 0 ? "Free" : `$${shippingCost.toFixed(2)}`}
+                {shippingCost === 0 ? "Free" : `₹${shippingCost.toFixed(2)}`}
               </span>
             </div>
             <hr className="border-neutral-200 my-2" />
             <div className="flex justify-between text-base font-bold">
               <span>Total</span>
-              <span>${grandTotal.toFixed(2)}</span>
+              <span>₹{grandTotal.toFixed(2)}</span>
             </div>
           </div>
 

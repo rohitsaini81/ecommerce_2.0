@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { requireAdminUser } from "@/lib/auth";
@@ -28,12 +28,16 @@ export async function PATCH(
 
   const updated = (await db
     .update(orders)
-    .set({ status: parsed.data.status })
-    .where(eq(orders.id, orderId))
+    .set({ status: parsed.data.status, updatedAt: new Date() })
+    .where(and(eq(orders.id, orderId), or(
+      ne(orders.paymentMethod, "razorpay"),
+      and(inArray(orders.status, ["confirmed", "processing", "shipped", "delivered"]),
+        parsed.data.status === "cancelled" ? sql`false` : sql`true`)
+    )))
     .returning())[0];
 
   if (!updated) {
-    return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    return NextResponse.json({ error: "Order not found or transition requires payment verification/refund review" }, { status: 409 });
   }
 
   return NextResponse.json({

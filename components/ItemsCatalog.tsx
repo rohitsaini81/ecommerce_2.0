@@ -150,9 +150,9 @@ export function ItemsCatalog({
             className="h-10 px-3 rounded-lg border border-neutral-300 bg-white text-sm font-brand-mono"
           >
             <option value="">Any Price</option>
-            <option value="50">Under $50</option>
-            <option value="100">Under $100</option>
-            <option value="150">Under $150</option>
+            <option value="50">Under ₹50</option>
+            <option value="100">Under ₹100</option>
+            <option value="150">Under ₹150</option>
           </select>
 
           <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-brand-mono cursor-pointer select-none">

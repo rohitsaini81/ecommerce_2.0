@@ -1,20 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { PaymentPanel } from "./PaymentPanel";
 import { useAuth } from "@/components/StoreProvider";
 import type { OrderDTO } from "@/lib/types";
 
 export function OrderDetailView({ orderId }: { orderId: string }) {
-  const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const [order, setOrder] = useState<OrderDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fetched, setFetched] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
-  const justConfirmed = searchParams.get("confirmed") === "1";
+  const refreshOrder = useCallback(() => {
+    fetch(`/api/orders/${orderId}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(data => { if (data?.order) setOrder(data.order); }).catch(() => {});
+  }, [orderId]);
 
   useEffect(() => {
     if (authLoading || !user) return;
@@ -100,7 +101,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
 
   if (!order) return null;
 
-  const canCancel = order.status === "confirmed" || order.status === "processing";
+  const canCancel = order.paymentMethod !== "razorpay" && (order.status === "confirmed" || order.status === "processing");
+  const money = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: order.currency ?? "USD" }).format(amount);
 
   return (
     <main className="max-w-4xl mx-auto px-6 py-10 space-y-6">
@@ -111,11 +113,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         &larr; Back to Order History
       </Link>
 
-      {justConfirmed && (
-        <div className="p-4 rounded-xl bg-green-50 border border-green-300 text-green-800 font-brand-mono text-sm">
-          Order #{order.id} is confirmed! Thank you for shopping with World Peace.
-        </div>
-      )}
+      {order.paymentMethod === "razorpay" && <PaymentPanel orderId={order.id} onUpdate={refreshOrder} />}
 
       {error && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
@@ -200,13 +198,12 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                     {item.title}
                   </Link>
                   <p className="text-xs text-neutral-500 font-brand-mono">
-                    Size: {item.size} &bull; Qty: {item.quantity} &times; $
-                    {item.price.toFixed(2)}
+                    Size: {item.size} &bull; Qty: {item.quantity} &times; {money(item.price)}
                   </p>
                 </div>
               </div>
               <span className="font-brand-mono font-bold">
-                ${(item.price * item.quantity).toFixed(2)}
+                {money(item.price * item.quantity)}
               </span>
             </div>
           ))}
@@ -215,12 +212,12 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         <div className="border-t border-neutral-200 pt-4 space-y-2 text-sm font-brand-mono max-w-xs ml-auto">
           <div className="flex justify-between">
             <span className="text-neutral-600">Subtotal</span>
-            <span>${order.subtotal.toFixed(2)}</span>
+            <span>{money(order.subtotal)}</span>
           </div>
           {order.discountAmount > 0 && (
             <div className="flex justify-between text-green-700">
               <span>Discount ({order.couponCode})</span>
-              <span>-${order.discountAmount.toFixed(2)}</span>
+              <span>-{money(order.discountAmount)}</span>
             </div>
           )}
           <div className="flex justify-between">
@@ -228,12 +225,12 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             <span>
               {order.shippingCost === 0
                 ? "Free"
-                : `$${order.shippingCost.toFixed(2)}`}
+                : money(order.shippingCost)}
             </span>
           </div>
           <div className="flex justify-between text-base font-bold border-t border-neutral-200 pt-2">
             <span>Total</span>
-            <span>${order.totalAmount.toFixed(2)}</span>
+            <span>{money(order.totalAmount)}</span>
           </div>
         </div>
       </div>

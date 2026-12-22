@@ -67,6 +67,10 @@ export async function PATCH(
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
 
+  if (order.paymentMethod === "razorpay") {
+    return NextResponse.json({ error: "Contact support to cancel a paid order and arrange a refund. Pending checkouts expire automatically." }, { status: 409 });
+  }
+
   if (order.status !== "confirmed" && order.status !== "processing") {
     return NextResponse.json(
       { error: `Cannot cancel an order with status "${order.status}"` },
@@ -75,6 +79,8 @@ export async function PATCH(
   }
 
   const updatedOrder = (await db.transaction(async (tx) => {
+    const [locked] = await tx.select().from(orders).where(eq(orders.id, order.id)).for("update");
+    if (locked.status === "cancelled") return { ...locked, items: await tx.select().from(orderItems).where(eq(orderItems.orderId, order.id)) };
     const items = (await tx
       .select()
       .from(orderItems)

@@ -158,6 +158,9 @@ export const orders = pgTable("orders", {
   couponCode: text("coupon_code"),
   totalAmount: numeric("total_amount", { precision: 10, scale: 2, mode: "number" }).notNull(),
   paymentMethod: text("payment_method").notNull().default("card"),
+  currency: text("currency").notNull().default("USD"),
+  checkoutKey: text("checkout_key").unique(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   shippingName: text("shipping_name").notNull().default(""),
   shippingAddress: text("shipping_address").notNull().default(""),
   shippingCity: text("shipping_city").notNull().default(""),
@@ -166,6 +169,30 @@ export const orders = pgTable("orders", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+});
+
+export const payments = pgTable("payments", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+  orderId: bigint("order_id", { mode: "number" }).notNull().unique().references(() => orders.id),
+  userId: bigint("user_id", { mode: "number" }).notNull().references(() => users.id),
+  // One unfinished checkout per customer, including across tabs and request keys.
+  activeUserId: bigint("active_user_id", { mode: "number" }).unique().references(() => users.id),
+  razorpayOrderId: text("razorpay_order_id").unique(),
+  razorpayPaymentId: text("razorpay_payment_id").unique(),
+  amount: integer("amount").notNull(), // smallest currency unit
+  currency: text("currency").notNull(),
+  status: text("status").notNull().default("new"),
+  method: text("method"),
+  reservationExpiresAt: timestamp("reservation_expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const paymentEvents = pgTable("payment_events", {
+  eventId: text("event_id").primaryKey(),
+  eventType: text("event_type").notNull(),
+  orderId: bigint("order_id", { mode: "number" }).references(() => orders.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const orderItems = pgTable("order_items", {

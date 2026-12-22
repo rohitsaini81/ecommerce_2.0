@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   newsletterSubscribers,
@@ -16,13 +16,15 @@ export async function GET() {
     return NextResponse.json({ error: "Admin access required" }, { status: 403 });
   }
 
-  const revenueRow = (await db
+  const revenueRows = (await db
     .select({
+      currency: orders.currency,
       totalRevenue: sql<number>`coalesce(sum(${orders.totalAmount}), 0)`,
       orderCount: sql<number>`count(*)`,
     })
     .from(orders)
-    .where(ne(orders.status, "cancelled")))[0];
+    .where(inArray(orders.status, ["confirmed", "processing", "shipped", "delivered"]))
+    .groupBy(orders.currency));
 
   const productCountRow = (await db
     .select({ count: sql<number>`count(*)` })
@@ -66,8 +68,8 @@ export async function GET() {
 
   return NextResponse.json({
     stats: {
-      totalRevenue: Number((revenueRow?.totalRevenue ?? 0).toFixed(2)),
-      orderCount: Number(revenueRow?.orderCount ?? 0),
+      revenueByCurrency: revenueRows.map(row => ({ currency: row.currency, amount: Number(row.totalRevenue) })),
+      orderCount: revenueRows.reduce((sum, row) => sum + Number(row.orderCount), 0),
       productCount: Number(productCountRow?.count ?? 0),
       customerCount: Number(userCountRow?.count ?? 0),
       subscriberCount: Number(subscriberCountRow?.count ?? 0),

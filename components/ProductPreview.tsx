@@ -164,7 +164,7 @@ export function ProductPreview({
                 {product.title}
               </h1>
               <p className="text-2xl font-bold text-neutral-900 mt-3 font-brand-mono">
-                ${product.price.toFixed(2)}
+                ₹{product.price.toFixed(2)}
               </p>
               <p className="text-neutral-600 mt-5 leading-relaxed">
                 {product.description}
@@ -272,7 +272,7 @@ export function ProductPreview({
                 </Link>
               </div>
               <p className="text-xs text-neutral-500 font-brand-mono">
-                Free shipping on orders over $100 • Use code WELCOME10 for 10% off
+                Free shipping on orders over ₹100 • Use code WELCOME10 for 10% off
               </p>
             </div>
           </div>

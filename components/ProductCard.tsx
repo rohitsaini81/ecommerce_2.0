@@ -120,7 +120,7 @@ export function ProductCard({ product }: ProductCardProps) {
             </h3>
           </Link>
           <p className="text-lg font-bold text-neutral-900 mt-1 font-brand-mono">
-            ${product.price.toFixed(2)}
+            ₹{product.price.toFixed(2)}
           </p>
         </div>
 

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { cartItems, coupons, orderItems, orders, products } from "@/db/schema";
+import { orderItems, orders } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { calculateOrderTotals } from "@/lib/pricing";
-import { checkoutOrderSchema } from "@/lib/validation";
+import { createPendingOrder, paymentCheckoutSchema } from "@/lib/payments/service";
+import { checkOrigin, paymentResponseError } from "@/lib/payments/http";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -45,170 +45,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json(
-      { error: "Please sign in to place an order" },
-      { status: 401 }
-    );
-  }
-
   try {
-    const body = await request.json();
-    const parsed = checkoutOrderSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Invalid checkout details" },
-        { status: 400 }
-      );
-    }
-
-    const checkoutData = parsed.data;
-
-    let resolvedItems = (await db
-      .select({
-        productId: products.id,
-        title: products.title,
-        price: products.price,
-        imageUrl: products.imageUrl,
-        stock: products.stock,
-        size: cartItems.size,
-        quantity: cartItems.quantity,
-      })
-      .from(cartItems)
-      .innerJoin(products, eq(cartItems.productId, products.id))
-      .where(eq(cartItems.userId, user.id)));
-
-    if (resolvedItems.length === 0 && checkoutData.items && checkoutData.items.length > 0) {
-      const dbProducts = (await db
-        .select()
-        .from(products)
-        .where(
-          inArray(
-            products.id,
-            checkoutData.items.map((i) => i.id)
-          )
-        ));
-
-      const productMap = new Map(dbProducts.map((p) => [p.id, p]));
-      resolvedItems = checkoutData.items
-        .map((item) => {
-          const product = productMap.get(item.id);
-          if (!product) return null;
-          return {
-            productId: product.id,
-            title: product.title,
-            price: product.price,
-            imageUrl: product.imageUrl,
-            stock: product.stock,
-            size: item.size || "One Size",
-            quantity: item.quantity,
-          };
-        })
-        .filter((x): x is NonNullable<typeof x> => x !== null);
-    }
-
-    if (resolvedItems.length === 0) {
-      return NextResponse.json({ error: "Your cart is empty" }, { status: 400 });
-    }
-
-    // Check total requested quantity per product against stock
-    const qtyByProduct = new Map<number, number>();
-    const titleByProduct = new Map<number, string>();
-    const stockByProduct = new Map<number, number>();
-    for (const item of resolvedItems) {
-      qtyByProduct.set(
-        item.productId,
-        (qtyByProduct.get(item.productId) ?? 0) + item.quantity
-      );
-      titleByProduct.set(item.productId, item.title);
-      stockByProduct.set(item.productId, item.stock);
-    }
-
-    for (const [productId, requestedQty] of qtyByProduct.entries()) {
-      const available = stockByProduct.get(productId) ?? 0;
-      if (requestedQty > available) {
-        return NextResponse.json(
-          {
-            error: `Only ${available} unit(s) left in stock for ${titleByProduct.get(productId)}`,
-          },
-          { status: 409 }
-        );
-      }
-    }
-
-    const subtotal = resolvedItems.reduce(
-      (sum, item) => sum + item.price * item.quantity,
-      0
-    );
-
-    const coupon = checkoutData.couponCode
-      ? (await db
-          .select()
-          .from(coupons)
-          .where(eq(coupons.code, checkoutData.couponCode.toUpperCase()))
-          .limit(1))[0] ?? null
-      : null;
-
-    const totals = calculateOrderTotals(subtotal, coupon);
-
-    const createdOrder = (await db.transaction(async (tx) => {
-      // Decrement stock safely
-      for (const [productId, requestedQty] of qtyByProduct.entries()) {
-        (await tx.update(products)
-          .set({ stock: sql`${products.stock} - ${requestedQty}` })
-          .where(eq(products.id, productId)));
-      }
-
-      const order = (await tx
-        .insert(orders)
-        .values({
-          userId: user.id,
-          status: "confirmed",
-          subtotal: totals.subtotal,
-          shippingCost: totals.shippingCost,
-          discountAmount: totals.discountAmount,
-          couponCode: totals.couponCode,
-          totalAmount: totals.totalAmount,
-          paymentMethod: checkoutData.paymentMethod,
-          shippingName: checkoutData.shippingName,
-          shippingAddress: checkoutData.shippingAddress,
-          shippingCity: checkoutData.shippingCity,
-          shippingPostal: checkoutData.shippingPostal,
-          shippingCountry: checkoutData.shippingCountry,
-        })
-        .returning())[0];
-
-      const insertedItems = await Promise.all(resolvedItems.map(async (item) =>
-        (await tx
-          .insert(orderItems)
-          .values({
-            orderId: order.id,
-            productId: item.productId,
-            title: item.title,
-            price: item.price,
-            size: item.size,
-            quantity: item.quantity,
-            imageUrl: item.imageUrl,
-          })
-          .returning())[0]
-      ));
-
-      (await tx.delete(cartItems).where(eq(cartItems.userId, user.id)));
-
-      return {
-        ...order,
-        createdAt: order.createdAt.toISOString(),
-        items: insertedItems,
-      };
-    }));
-
-    return NextResponse.json({ order: createdOrder }, { status: 201 });
-  } catch (error) {
-    console.error("Order POST error:", error);
-    return NextResponse.json(
-      { error: "Unable to complete checkout" },
-      { status: 500 }
-    );
-  }
+    checkOrigin(request);
+    const user = await getCurrentUser();
+    if (!user) return NextResponse.json({ error: "Please sign in to place an order", code: "UNAUTHORIZED" }, { status: 401 });
+    const parsed = paymentCheckoutSchema.safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid checkout", code: "INVALID_REQUEST" }, { status: 400 });
+    const order = await createPendingOrder(user.id, parsed.data);
+    return NextResponse.json({ order }, { status: 201 });
+  } catch (error) { return paymentResponseError(error); }
 }
