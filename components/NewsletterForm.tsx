@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
-export function NewsletterForm() {
+export function NewsletterForm({ dark = false }: { dark?: boolean }) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,28 +35,46 @@ export function NewsletterForm() {
 
   return (
     <div className="w-full max-w-sm">
-      <p className="text-xs uppercase tracking-widest text-neutral-500 font-brand-mono mb-2">
-        Join the Newsletter
+      <p
+        className={`text-[10px] uppercase tracking-[0.22em] font-brand-mono mb-3 ${
+          dark ? "text-white/45" : "text-neutral-500"
+        }`}
+      >
+        Stay in the Drop Loop
       </p>
       <form onSubmit={handleSubmit} className="flex gap-2">
         <input
           type="email"
           required
-          placeholder="you@example.com"
+          placeholder="you@domain.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="flex-1 h-9 px-3 rounded-md border border-neutral-300 bg-white text-sm focus:border-black outline-none"
+          className={`flex-1 h-11 px-4 rounded-full text-xs font-brand-mono outline-none border transition-colors ${
+            dark
+              ? "bg-white/8 text-white placeholder:text-white/40 border-white/15 focus:border-[#c8ff00]"
+              : "bg-white text-black border-neutral-300 focus:border-black"
+          }`}
         />
         <button
           type="submit"
           disabled={submitting}
-          className="h-9 px-4 rounded-md bg-black text-white text-xs font-semibold font-brand-mono hover:bg-neutral-800 cursor-pointer disabled:bg-neutral-400"
+          className={`h-11 px-5 rounded-full text-xs font-extrabold font-brand-mono uppercase tracking-wider cursor-pointer disabled:opacity-50 transition-transform hover:scale-105 ${
+            dark ? "bg-[#c8ff00] text-[#0b0b0c]" : "bg-black text-white"
+          }`}
         >
-          {submitting ? "..." : "Subscribe"}
+          {submitting ? "..." : "Join"}
         </button>
       </form>
-      {status && <p className="text-xs text-green-700 mt-1.5">{status}</p>}
-      {error && <p className="text-xs text-red-600 mt-1.5">{error}</p>}
+      {status && (
+        <p className={`text-xs mt-2 font-brand-mono ${dark ? "text-[#c8ff00]" : "text-green-700"}`}>
+          {status}
+        </p>
+      )}
+      {error && (
+        <p className={`text-xs mt-2 font-brand-mono ${dark ? "text-red-400" : "text-red-600"}`}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }
