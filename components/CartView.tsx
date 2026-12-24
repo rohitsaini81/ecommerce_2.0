@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -11,6 +11,12 @@ import {
 } from "@/store/cartSlice";
 import { useAuth } from "@/components/StoreProvider";
 import { FREE_SHIPPING_THRESHOLD, STANDARD_SHIPPING_COST } from "@/lib/pricing";
+import {
+  gsap,
+  prefersReducedMotion,
+  registerGsap,
+  WP_EASE,
+} from "@/lib/gsap";
 
 export function CartView() {
   const router = useRouter();
@@ -26,6 +32,9 @@ export function CartView() {
   } | null>(null);
   const [couponMsg, setCouponMsg] = useState<string | null>(null);
   const [couponErr, setCouponErr] = useState<string | null>(null);
+
+  const rootRef = useRef<HTMLElement>(null);
+  const shipBarRef = useRef<HTMLDivElement>(null);
 
   const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = Number(
@@ -43,6 +52,38 @@ export function CartView() {
     Math.max(0, subtotal - discountAmount + shippingCost).toFixed(2)
   );
   const freeShippingRemaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+  const shippingPct = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
+
+  useEffect(() => {
+    registerGsap();
+    if (!rootRef.current || prefersReducedMotion()) return;
+    const ctx = gsap.context(() => {
+      gsap.from("[data-cart-row]", {
+        x: -28,
+        opacity: 0,
+        stagger: 0.06,
+        duration: 0.65,
+        ease: WP_EASE.expo,
+      });
+      gsap.from("[data-cart-summary]", {
+        y: 30,
+        opacity: 0,
+        duration: 0.75,
+        delay: 0.12,
+        ease: WP_EASE.expo,
+      });
+    }, rootRef);
+    return () => ctx.revert();
+  }, []);
+
+  useEffect(() => {
+    if (!shipBarRef.current) return;
+    gsap.to(shipBarRef.current, {
+      scaleX: shippingPct / 100,
+      duration: 0.6,
+      ease: WP_EASE.expo,
+    });
+  }, [shippingPct]);
 
   const handleIncrease = async (
     productId: number,
@@ -76,14 +117,38 @@ export function CartView() {
     }
   };
 
-  const handleRemove = async (productId: number, size: string) => {
-    dispatch(removeFromCart({ id: productId, size }));
-    setAppliedCoupon(null);
-    if (user) {
-      await fetch(
-        `/api/cart/${productId}?size=${encodeURIComponent(size)}`,
-        { method: "DELETE" }
-      ).catch(() => {});
+  const handleRemove = async (
+    productId: number,
+    size: string,
+    rowId: string
+  ) => {
+    const rowEl = document.getElementById(rowId);
+    const performRemove = async () => {
+      dispatch(removeFromCart({ id: productId, size }));
+      setAppliedCoupon(null);
+      if (user) {
+        await fetch(
+          `/api/cart/${productId}?size=${encodeURIComponent(size)}`,
+          { method: "DELETE" }
+        ).catch(() => {});
+      }
+    };
+
+    if (rowEl && !prefersReducedMotion()) {
+      gsap.to(rowEl, {
+        x: 60,
+        opacity: 0,
+        height: 0,
+        paddingTop: 0,
+        paddingBottom: 0,
+        duration: 0.35,
+        ease: "power2.in",
+        onComplete: () => {
+          void performRemove();
+        },
+      });
+    } else {
+      await performRemove();
     }
   };
 
@@ -126,189 +191,226 @@ export function CartView() {
   };
 
   return (
-    <main className="min-h-[calc(100vh-180px)] bg-neutral-100 py-10 px-4 sm:px-6">
-      <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section className="lg:col-span-2 bg-white rounded-2xl wp-box-shadow p-6 min-h-[380px]">
-          <div className="flex items-center justify-between border-b-2 border-neutral-900 pb-4 mb-4">
-            <h1 className="text-xl font-bold font-brand-mono">Shopping Cart</h1>
-            <p className="text-sm font-brand-mono text-neutral-600">
-              {totalItems} Item{totalItems !== 1 ? "s" : ""}
-            </p>
+    <main
+      ref={rootRef}
+      className="min-h-screen bg-[#0b0b0c] text-[#f7f5f0] pt-28 pb-20 px-4 sm:px-8"
+    >
+      <div className="max-w-6xl mx-auto">
+        <div className="mb-10 flex items-end justify-between border-b border-white/12 pb-6">
+          <div>
+            <span className="text-[10px] font-brand-mono uppercase tracking-[0.25em] text-[#c8ff00]">
+              Dark Ledger
+            </span>
+            <h1 className="font-display text-4xl sm:text-6xl font-black mt-1">
+              Your Bag
+            </h1>
           </div>
+          <p className="text-xs font-brand-mono uppercase tracking-widest text-white/60">
+            {totalItems} Item{totalItems !== 1 ? "s" : ""}
+          </p>
+        </div>
 
-          {subtotal > 0 && freeShippingRemaining > 0 && (
-            <div className="mb-4 p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs font-brand-mono">
-              Add <strong>₹{freeShippingRemaining.toFixed(2)}</strong> more for
-              free standard shipping (or use code <strong>FREESHIP</strong>).
-            </div>
-          )}
-
-          {cartItems.length === 0 ? (
-            <div className="py-16 text-center">
-              <p className="text-neutral-600 font-brand-mono">
-                Your cart is empty.
-              </p>
-              <Link href="/items/all-items" className="wp-button mt-6">
-                Browse Shop
-              </Link>
-            </div>
-          ) : (
-            <div className="divide-y divide-neutral-200">
-              {cartItems.map((item) => (
-                <div
-                  key={`${item.id}-${item.size || "One Size"}`}
-                  className="py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-                >
-                  <div className="flex items-center gap-4">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      className="w-20 h-20 object-cover rounded-lg bg-neutral-100"
-                    />
-                    <div>
-                      <p className="text-xs uppercase tracking-wider text-neutral-500 font-brand-mono">
-                        {item.category} &bull; Size: {item.size || "One Size"}
-                      </p>
-                      <Link
-                        href={`/item/${item.id}`}
-                        className="font-bold text-neutral-900 hover:underline"
-                      >
-                        {item.title}
-                      </Link>
-                      <p className="text-sm text-neutral-600 font-brand-mono mt-0.5">
-                        ₹{item.price.toFixed(2)} each
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
-                    <div className="inline-flex items-center border border-neutral-300 rounded-md">
-                      <button
-                        type="button"
-                        aria-label="Decrease quantity"
-                        onClick={() =>
-                          handleDecrease(
-                            item.id,
-                            item.size || "One Size",
-                            item.quantity
-                          )
-                        }
-                        className="w-8 h-8 font-bold hover:bg-neutral-100 cursor-pointer"
-                      >
-                        -
-                      </button>
-                      <span className="w-8 text-center text-sm font-brand-mono font-semibold">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Increase quantity"
-                        onClick={() =>
-                          handleIncrease(
-                            item.id,
-                            item.size || "One Size",
-                            item.quantity
-                          )
-                        }
-                        className="w-8 h-8 font-bold hover:bg-neutral-100 cursor-pointer"
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    <p className="font-bold font-brand-mono min-w-[72px] text-right">
-                      ₹{(item.price * item.quantity).toFixed(2)}
-                    </p>
-
-                    <button
-                      type="button"
-                      aria-label={`Remove ${item.title}`}
-                      onClick={() =>
-                        handleRemove(item.id, item.size || "One Size")
-                      }
-                      className="w-8 h-8 rounded-md bg-neutral-100 hover:bg-red-100 hover:text-red-700 font-bold text-sm cursor-pointer"
-                    >
-                      x
-                    </button>
-                  </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
+          <section className="lg:col-span-8 wp-glass-dark rounded-[28px] p-6 sm:p-8 min-h-[380px]">
+            {subtotal > 0 && (
+              <div className="mb-7 space-y-2">
+                <div className="flex justify-between text-[11px] font-brand-mono uppercase tracking-wider">
+                  <span className="text-white/70">
+                    {freeShippingRemaining > 0
+                      ? `₹${freeShippingRemaining.toFixed(2)} away from free shipping`
+                      : "Free shipping unlocked"}
+                  </span>
+                  <span className="text-[#c8ff00]">{Math.round(shippingPct)}%</span>
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <aside className="bg-white rounded-2xl wp-box-shadow p-6 h-fit space-y-4">
-          <div className="border-b-2 border-neutral-900 pb-4 text-center">
-            <h2 className="text-xl font-bold font-brand-mono">Summary</h2>
-          </div>
-
-          {cartItems.length > 0 && (
-            <form onSubmit={handleApplyCoupon} className="space-y-2">
-              <label className="text-xs font-brand-mono uppercase tracking-wider text-neutral-500">
-                Promo Code
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="WELCOME10"
-                  value={couponInput}
-                  onChange={(e) => setCouponInput(e.target.value)}
-                  className="flex-1 h-9 px-3 rounded-md border border-neutral-300 text-xs font-brand-mono uppercase"
-                />
-                <button
-                  type="submit"
-                  className="h-9 px-3 rounded-md border border-black text-xs font-bold font-brand-mono hover:bg-black hover:text-white cursor-pointer"
-                >
-                  Apply
-                </button>
-              </div>
-              {couponMsg && (
-                <p className="text-xs text-green-700 font-brand-mono">{couponMsg}</p>
-              )}
-              {couponErr && (
-                <p className="text-xs text-red-600 font-brand-mono">{couponErr}</p>
-              )}
-            </form>
-          )}
-
-          <div className="space-y-2.5 text-sm font-brand-mono pt-1">
-            <div className="flex justify-between">
-              <span className="text-neutral-600">Subtotal ({totalItems})</span>
-              <span>₹{subtotal.toFixed(2)}</span>
-            </div>
-            {discountAmount > 0 && (
-              <div className="flex justify-between text-green-700">
-                <span>Discount ({appliedCoupon?.code})</span>
-                <span>-₹{discountAmount.toFixed(2)}</span>
+                <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                  <div
+                    ref={shipBarRef}
+                    className="h-full w-full bg-[#c8ff00] origin-left scale-x-0 rounded-full"
+                  />
+                </div>
               </div>
             )}
-            <div className="flex justify-between">
-              <span className="text-neutral-600">Shipping</span>
-              <span className={shippingCost === 0 ? "text-green-700" : ""}>
-                {shippingCost === 0 ? "Free" : `₹${shippingCost.toFixed(2)}`}
-              </span>
-            </div>
-            <hr className="border-neutral-200 my-2" />
-            <div className="flex justify-between text-base font-bold">
-              <span>Total</span>
-              <span>₹{grandTotal.toFixed(2)}</span>
-            </div>
-          </div>
 
-          <button
-            type="button"
-            disabled={cartItems.length === 0}
-            onClick={goToCheckout}
-            className="w-full h-12 rounded-lg bg-[#4CAF50] hover:bg-[#43a047] disabled:bg-neutral-300 text-white font-semibold font-brand-mono transition-colors cursor-pointer disabled:cursor-not-allowed"
+            {cartItems.length === 0 ? (
+              <div className="py-20 text-center space-y-4">
+                <p className="font-display text-3xl font-bold text-white/85">
+                  Your bag is empty
+                </p>
+                <p className="text-white/45 font-brand-mono text-xs">
+                  Add footwear, tees, or studio bags to get started.
+                </p>
+                <Link href="/items/all-items" className="wp-button-acid mt-4">
+                  Explore Drop &rarr;
+                </Link>
+              </div>
+            ) : (
+              <div className="divide-y divide-white/10">
+                {cartItems.map((item) => {
+                  const rowId = `cart-row-${item.id}-${(item.size || "One Size").replace(/\s+/g, "-")}`;
+                  return (
+                    <div
+                      id={rowId}
+                      key={rowId}
+                      data-cart-row
+                      className="py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 overflow-hidden"
+                    >
+                      <div className="flex items-center gap-4">
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          className="w-20 h-20 object-cover rounded-2xl border border-white/10"
+                        />
+                        <div>
+                          <p className="text-[10px] uppercase tracking-[0.18em] text-[#c8ff00] font-brand-mono">
+                            {item.category} &bull; {item.size || "One Size"}
+                          </p>
+                          <Link
+                            href={`/item/${item.id}`}
+                            className="font-display text-lg font-bold text-white hover:text-[#c8ff00] transition-colors"
+                          >
+                            {item.title}
+                          </Link>
+                          <p className="text-xs text-white/55 font-brand-mono mt-0.5">
+                            ₹{item.price.toFixed(2)} each
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
+                        <div className="inline-flex items-center border border-white/15 rounded-full bg-white/5">
+                          <button
+                            type="button"
+                            aria-label="Decrease quantity"
+                            onClick={() =>
+                              handleDecrease(
+                                item.id,
+                                item.size || "One Size",
+                                item.quantity
+                              )
+                            }
+                            className="w-9 h-9 font-bold hover:text-[#c8ff00] cursor-pointer"
+                          >
+                            -
+                          </button>
+                          <span className="w-8 text-center text-xs font-brand-mono font-bold">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label="Increase quantity"
+                            onClick={() =>
+                              handleIncrease(
+                                item.id,
+                                item.size || "One Size",
+                                item.quantity
+                              )
+                            }
+                            className="w-9 h-9 font-bold hover:text-[#c8ff00] cursor-pointer"
+                          >
+                            +
+                          </button>
+                        </div>
+
+                        <p className="font-bold font-brand-mono min-w-[84px] text-right text-white">
+                          ₹{(item.price * item.quantity).toFixed(2)}
+                        </p>
+
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item.title}`}
+                          onClick={() =>
+                            handleRemove(
+                              item.id,
+                              item.size || "One Size",
+                              rowId
+                            )
+                          }
+                          className="w-8 h-8 rounded-full border border-white/15 hover:bg-[#ff3d00] hover:border-[#ff3d00] text-white/70 hover:text-white text-xs cursor-pointer transition-colors"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <aside
+            data-cart-summary
+            className="lg:col-span-4 wp-glass-dark rounded-[28px] p-6 sm:p-7 h-fit space-y-5"
           >
-            {user ? "Proceed to Checkout" : "Sign In to Checkout"}
-          </button>
+            <h2 className="font-display text-2xl font-bold border-b border-white/10 pb-3">
+              Ledger Summary
+            </h2>
 
-          <p className="text-[11px] text-neutral-500 text-center font-brand-mono">
-            Try codes: <strong>WELCOME10</strong>, <strong>PEACE20</strong>,{" "}
-            <strong>FREESHIP</strong>
-          </p>
-        </aside>
+            {cartItems.length > 0 && (
+              <form onSubmit={handleApplyCoupon} className="space-y-2">
+                <label className="text-[10px] font-brand-mono uppercase tracking-[0.2em] text-white/50">
+                  Promo Code
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="WELCOME10"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value)}
+                    className="flex-1 h-10 px-3.5 rounded-full bg-white/8 border border-white/15 text-xs font-brand-mono uppercase text-white placeholder:text-white/35 outline-none focus:border-[#c8ff00]"
+                  />
+                  <button
+                    type="submit"
+                    className="h-10 px-4 rounded-full border border-[#c8ff00] text-[#c8ff00] text-[11px] font-bold font-brand-mono uppercase hover:bg-[#c8ff00] hover:text-black transition-colors cursor-pointer"
+                  >
+                    Apply
+                  </button>
+                </div>
+                {couponMsg && (
+                  <p className="text-xs text-[#c8ff00] font-brand-mono">{couponMsg}</p>
+                )}
+                {couponErr && (
+                  <p className="text-xs text-red-400 font-brand-mono">{couponErr}</p>
+                )}
+              </form>
+            )}
+
+            <div className="space-y-2.5 text-sm font-brand-mono pt-2">
+              <div className="flex justify-between text-white/75">
+                <span>Subtotal ({totalItems})</span>
+                <span>₹{subtotal.toFixed(2)}</span>
+              </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-[#c8ff00]">
+                  <span>Discount ({appliedCoupon?.code})</span>
+                  <span>-₹{discountAmount.toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-white/75">
+                <span>Shipping</span>
+                <span className={shippingCost === 0 ? "text-[#c8ff00]" : ""}>
+                  {shippingCost === 0 ? "Free" : `₹${shippingCost.toFixed(2)}`}
+                </span>
+              </div>
+              <div className="flex justify-between text-lg font-extrabold text-white pt-3 border-t border-white/12">
+                <span>Total</span>
+                <span>₹{grandTotal.toFixed(2)}</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={cartItems.length === 0}
+              onClick={goToCheckout}
+              className="wp-button-acid w-full disabled:opacity-40"
+            >
+              {user ? "Proceed to Checkout →" : "Sign In to Checkout →"}
+            </button>
+
+            <p className="text-[11px] text-white/40 text-center font-brand-mono">
+              Codes: WELCOME10 &bull; PEACE20 &bull; FREESHIP
+            </p>
+          </aside>
+        </div>
       </div>
     </main>
   );
