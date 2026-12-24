@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAppDispatch } from "@/store/hooks";
@@ -8,6 +8,13 @@ import { addToCart } from "@/store/cartSlice";
 import { useAuth } from "@/components/StoreProvider";
 import { ProductCard } from "@/components/ProductCard";
 import type { ProductDTO, ReviewDTO } from "@/lib/types";
+import {
+  gsap,
+  prefersReducedMotion,
+  registerGsap,
+  SplitText,
+  WP_EASE,
+} from "@/lib/gsap";
 
 interface ProductPreviewProps {
   product: ProductDTO;
@@ -40,6 +47,11 @@ export function ProductPreview({
   const [reviewSuccess, setReviewSuccess] = useState<string | null>(null);
   const [submittingReview, setSubmittingReview] = useState(false);
 
+  const rootRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const addBtnRef = useRef<HTMLButtonElement>(null);
+
   const isSaved = wishlistIds.includes(product.id);
   const outOfStock = product.stock <= 0;
 
@@ -48,8 +60,120 @@ export function ProductPreview({
       ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
       : 0;
 
+  useEffect(() => {
+    registerGsap();
+    if (!rootRef.current || prefersReducedMotion()) return;
+
+    const ctx = gsap.context(() => {
+      let split: SplitText | null = null;
+      if (titleRef.current) {
+        split = new SplitText(titleRef.current, { type: "lines,words" });
+        gsap.from(split.words, {
+          yPercent: 110,
+          opacity: 0,
+          stagger: 0.05,
+          duration: 0.85,
+          ease: WP_EASE.expo,
+        });
+      }
+
+      gsap.from("[data-stage-media]", {
+        clipPath: "inset(12% 0% 0% 0% round 28px)",
+        scale: 1.05,
+        opacity: 0,
+        duration: 1.05,
+        ease: WP_EASE.expo,
+      });
+
+      gsap.from("[data-stage-detail]", {
+        y: 24,
+        opacity: 0,
+        stagger: 0.07,
+        duration: 0.75,
+        delay: 0.15,
+        ease: WP_EASE.expo,
+      });
+
+      gsap.from("[data-rating-bar]", {
+        scaleX: 0,
+        transformOrigin: "left center",
+        stagger: 0.08,
+        duration: 0.8,
+        ease: WP_EASE.expo,
+        scrollTrigger: {
+          trigger: "[data-reviews-sec]",
+          start: "top 80%",
+          once: true,
+        },
+      });
+
+      gsap.from("[data-review-card]", {
+        y: 28,
+        opacity: 0,
+        stagger: 0.08,
+        duration: 0.7,
+        ease: WP_EASE.expo,
+        scrollTrigger: {
+          trigger: "[data-reviews-sec]",
+          start: "top 75%",
+          once: true,
+        },
+      });
+
+      gsap.from("[data-rel-card]", {
+        y: 36,
+        opacity: 0,
+        stagger: 0.08,
+        duration: 0.75,
+        ease: WP_EASE.expo,
+        scrollTrigger: {
+          trigger: "[data-rel-sec]",
+          start: "top 82%",
+          once: true,
+        },
+      });
+
+      return () => split?.revert();
+    }, rootRef);
+
+    return () => ctx.revert();
+  }, [product.id]);
+
+  const handleImageMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!imgRef.current || prefersReducedMotion()) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width - 0.5) * -14;
+    const y = ((e.clientY - rect.top) / rect.height - 0.5) * -14;
+    gsap.to(imgRef.current, {
+      scale: 1.09,
+      x,
+      y,
+      duration: 0.45,
+      ease: "power2.out",
+    });
+  };
+
+  const handleImageLeave = () => {
+    if (!imgRef.current) return;
+    gsap.to(imgRef.current, {
+      scale: 1,
+      x: 0,
+      y: 0,
+      duration: 0.65,
+      ease: WP_EASE.expo,
+    });
+  };
+
   const handleAdd = async () => {
     if (outOfStock) return;
+    if (addBtnRef.current && !prefersReducedMotion()) {
+      gsap.fromTo(
+        addBtnRef.current,
+        { scale: 0.94 },
+        { scale: 1, duration: 0.5, ease: WP_EASE.elastic }
+      );
+    }
+
     dispatch(
       addToCart({
         id: product.id,
@@ -126,53 +250,90 @@ export function ProductPreview({
     }
   };
 
+  const ratingBuckets = [5, 4, 3, 2, 1].map((star) => ({
+    star,
+    count: reviews.filter((r) => r.rating === star).length,
+    pct:
+      reviews.length > 0
+        ? (reviews.filter((r) => r.rating === star).length / reviews.length) * 100
+        : 0,
+  }));
+
   return (
-    <main className="max-w-6xl mx-auto px-6 py-10 space-y-14">
-      <div>
-        <Link
-          href={`/items/${product.category}`}
-          className="text-sm font-brand-mono text-neutral-600 hover:text-black inline-flex items-center gap-1 mb-6"
-        >
-          &larr; Back to {product.category}
-        </Link>
+    <main
+      ref={rootRef}
+      className="min-h-screen bg-[#f4f2ec] pt-24 pb-20 px-5 sm:px-8"
+    >
+      <div className="max-w-7xl mx-auto space-y-20">
+        <div>
+          <Link
+            href={`/items/${product.category}`}
+            className="text-xs font-brand-mono uppercase tracking-widest text-neutral-600 hover:text-black inline-flex items-center gap-2 mb-8"
+          >
+            &larr; Back to {product.category}
+          </Link>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10 bg-white rounded-2xl wp-box-shadow p-6 sm:p-8">
-          <div className="aspect-square rounded-xl overflow-hidden bg-neutral-100">
-            <img
-              src={product.imageUrl}
-              alt={product.title}
-              className="w-full h-full object-cover"
-            />
-          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+            {/* Sticky Parallax Media Stage */}
+            <div className="lg:col-span-7 lg:sticky lg:top-24">
+              <div
+                data-stage-media
+                onMouseMove={handleImageMove}
+                onMouseLeave={handleImageLeave}
+                className="relative aspect-[4/4.2] rounded-[30px] overflow-hidden bg-[#e7e3da] border border-black/10 shadow-2xl cursor-zoom-in"
+              >
+                <img
+                  ref={imgRef}
+                  src={product.imageUrl}
+                  alt={product.title}
+                  className="w-full h-full object-cover will-change-transform"
+                />
+                <span className="absolute bottom-5 left-5 px-3 py-1.5 rounded-full bg-black/65 text-white text-[10px] font-brand-mono uppercase tracking-widest backdrop-blur-md">
+                  Move cursor to inspect
+                </span>
+              </div>
+            </div>
 
-          <div className="flex flex-col justify-between gap-6">
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="inline-block px-3 py-1 rounded-full bg-neutral-100 text-neutral-700 text-xs uppercase tracking-wider font-brand-mono font-semibold">
+            {/* Detail Rail */}
+            <div className="lg:col-span-5 bg-white rounded-[30px] p-7 sm:p-9 border border-black/10 wp-box-shadow space-y-6">
+              <div
+                data-stage-detail
+                className="flex items-center justify-between gap-3"
+              >
+                <span className="inline-flex px-3 py-1 rounded-full bg-[#0b0b0c] text-[#c8ff00] text-[10px] uppercase tracking-[0.2em] font-brand-mono font-bold">
                   {product.category}
                 </span>
                 {reviews.length > 0 && (
-                  <span className="text-sm font-brand-mono text-amber-600 font-semibold">
-                    {"★".repeat(Math.round(avgRating))}{" "}
-                    {avgRating.toFixed(1)} ({reviews.length} review
-                    {reviews.length !== 1 ? "s" : ""})
+                  <span className="text-xs font-brand-mono text-amber-600 font-bold">
+                    ★ {avgRating.toFixed(1)} ({reviews.length})
                   </span>
                 )}
               </div>
 
-              <h1 className="text-3xl font-bold text-neutral-900 mt-4 font-brand-mono">
+              <h1
+                ref={titleRef}
+                className="font-display text-3xl sm:text-5xl font-black text-[#0b0b0c] leading-[0.98] overflow-hidden"
+              >
                 {product.title}
               </h1>
-              <p className="text-2xl font-bold text-neutral-900 mt-3 font-brand-mono">
+
+              <p
+                data-stage-detail
+                className="text-3xl font-black text-[#0b0b0c] font-brand-mono"
+              >
                 ₹{product.price.toFixed(2)}
               </p>
-              <p className="text-neutral-600 mt-5 leading-relaxed">
+
+              <p
+                data-stage-detail
+                className="text-neutral-600 leading-relaxed text-sm sm:text-base"
+              >
                 {product.description}
               </p>
 
               {/* Size Selector */}
-              <div className="mt-6">
-                <p className="text-xs uppercase tracking-wider font-brand-mono font-semibold text-neutral-600 mb-2">
+              <div data-stage-detail>
+                <p className="text-[10px] uppercase tracking-[0.2em] font-brand-mono font-bold text-neutral-500 mb-2.5">
                   Select Size
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -181,10 +342,10 @@ export function ProductPreview({
                       key={size}
                       type="button"
                       onClick={() => setSelectedSize(size)}
-                      className={`min-w-[44px] h-10 px-3 rounded-md border text-sm font-brand-mono font-semibold cursor-pointer transition-colors ${
+                      className={`min-w-[48px] h-11 px-3.5 rounded-full border text-xs font-brand-mono font-bold cursor-pointer transition-all ${
                         selectedSize === size
-                          ? "bg-black text-white border-black"
-                          : "bg-white text-neutral-800 border-neutral-300 hover:border-black"
+                          ? "bg-[#0b0b0c] text-[#c8ff00] border-[#0b0b0c] scale-105"
+                          : "bg-white text-neutral-800 border-black/15 hover:border-black"
                       }`}
                     >
                       {size}
@@ -194,37 +355,36 @@ export function ProductPreview({
               </div>
 
               <p
-                className={`text-sm mt-5 font-brand-mono font-semibold ${
+                data-stage-detail
+                className={`text-xs font-brand-mono font-bold uppercase tracking-wider ${
                   outOfStock
                     ? "text-red-600"
                     : product.stock <= 5
                     ? "text-amber-600"
-                    : "text-green-700"
+                    : "text-emerald-700"
                 }`}
               >
                 {outOfStock
                   ? "Currently out of stock"
                   : product.stock <= 5
-                  ? `Only ${product.stock} left in stock!`
-                  : `In stock (${product.stock} available)`}
+                  ? `Low Stock — Only ${product.stock} left`
+                  : `In Stock • ${product.stock} ready to ship`}
               </p>
-            </div>
 
-            <div className="space-y-4">
               {!outOfStock && (
-                <div className="flex items-center gap-4">
-                  <span className="text-sm font-semibold font-brand-mono">
+                <div data-stage-detail className="flex items-center gap-4">
+                  <span className="text-[10px] uppercase tracking-[0.2em] font-bold font-brand-mono text-neutral-500">
                     Qty
                   </span>
-                  <div className="inline-flex items-center border border-neutral-300 rounded-md">
+                  <div className="inline-flex items-center border border-black/15 rounded-full bg-neutral-50">
                     <button
                       type="button"
                       onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                      className="w-9 h-9 font-bold hover:bg-neutral-100 cursor-pointer"
+                      className="w-10 h-10 font-bold hover:bg-black/5 rounded-l-full cursor-pointer"
                     >
                       -
                     </button>
-                    <span className="w-10 text-center font-brand-mono font-semibold">
+                    <span className="w-10 text-center font-brand-mono font-bold text-sm">
                       {quantity}
                     </span>
                     <button
@@ -232,7 +392,7 @@ export function ProductPreview({
                       onClick={() =>
                         setQuantity((q) => Math.min(product.stock, q + 1))
                       }
-                      className="w-9 h-9 font-bold hover:bg-neutral-100 cursor-pointer"
+                      className="w-10 h-10 font-bold hover:bg-black/5 rounded-r-full cursor-pointer"
                     >
                       +
                     </button>
@@ -240,171 +400,198 @@ export function ProductPreview({
                 </div>
               )}
 
-              <div className="flex flex-col sm:flex-row gap-3">
+              <div data-stage-detail className="space-y-2.5 pt-2">
                 <button
+                  ref={addBtnRef}
                   type="button"
                   disabled={outOfStock}
                   onClick={handleAdd}
-                  className="flex-1 h-12 rounded-md bg-black text-white font-brand-mono font-bold hover:bg-neutral-800 disabled:bg-neutral-300 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="w-full h-14 rounded-full bg-[#0b0b0c] text-[#c8ff00] font-brand-mono font-extrabold text-sm uppercase tracking-wider hover:bg-[#1f4dff] hover:text-white disabled:bg-neutral-300 disabled:text-neutral-600 transition-colors cursor-pointer"
                 >
                   {outOfStock
                     ? "Sold Out"
                     : added
-                    ? "Added to Cart!"
-                    : "Add to Cart"}
+                    ? "Added to Bag ✓"
+                    : `Add to Bag — ₹${(product.price * quantity).toFixed(2)}`}
                 </button>
-                <button
-                  type="button"
-                  onClick={handleWishlist}
-                  className={`h-12 px-5 rounded-md border font-brand-mono font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                    isSaved
-                      ? "border-red-500 text-red-600 bg-red-50"
-                      : "border-neutral-300 text-neutral-900 hover:border-black"
-                  }`}
-                >
-                  {isSaved ? "♥ Saved" : "♡ Save"}
-                </button>
-                <Link
-                  href="/cart"
-                  className="h-12 px-5 rounded-md border border-black text-black font-brand-mono font-bold flex items-center justify-center hover:bg-neutral-100 transition-colors"
-                >
-                  Cart
-                </Link>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleWishlist}
+                    className={`h-11 rounded-full border font-brand-mono font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors ${
+                      isSaved
+                        ? "border-[#ff3d00] text-[#ff3d00] bg-red-50"
+                        : "border-black/15 text-[#0b0b0c] hover:border-black"
+                    }`}
+                  >
+                    {isSaved ? "♥ Saved" : "♡ Wishlist"}
+                  </button>
+                  <Link
+                    href="/cart"
+                    className="h-11 rounded-full border border-black/15 text-[#0b0b0c] font-brand-mono font-bold text-xs uppercase tracking-wider flex items-center justify-center hover:bg-black hover:text-white transition-colors"
+                  >
+                    Open Bag
+                  </Link>
+                </div>
               </div>
-              <p className="text-xs text-neutral-500 font-brand-mono">
-                Free shipping on orders over ₹100 • Use code WELCOME10 for 10% off
+
+              <p
+                data-stage-detail
+                className="text-[11px] text-neutral-500 font-brand-mono pt-3 border-t border-black/10"
+              >
+                Free shipping over ₹100 • Code: <strong>WELCOME10</strong> for 10% off
               </p>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Reviews Section */}
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 bg-white rounded-2xl wp-box-shadow p-6 sm:p-8">
-          <h2 className="text-xl font-bold font-brand-mono mb-6">
-            Customer Reviews ({reviews.length})
-          </h2>
-
-          {reviews.length === 0 ? (
-            <p className="text-neutral-500 font-brand-mono text-sm">
-              No reviews yet. Be the first to review this piece!
-            </p>
-          ) : (
-            <div className="divide-y divide-neutral-200">
-              {reviews.map((review) => (
-                <article key={review.id} className="py-5 first:pt-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-amber-500 font-bold text-sm">
-                      {"★".repeat(review.rating)}
-                      <span className="text-neutral-300">
-                        {"★".repeat(5 - review.rating)}
-                      </span>
-                    </span>
-                    <span className="text-xs text-neutral-500 font-brand-mono">
-                      {new Date(review.createdAt).toLocaleDateString()}
+        {/* Reviews Section with Animated Rating Distribution */}
+        <section
+          data-reviews-sec
+          className="grid grid-cols-1 lg:grid-cols-12 gap-8"
+        >
+          <div className="lg:col-span-8 bg-white rounded-[28px] p-7 sm:p-9 border border-black/10 wp-box-shadow space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-black/10">
+              <div>
+                <h2 className="font-display text-3xl font-black">
+                  Verified Reviews
+                </h2>
+                <p className="text-xs font-brand-mono text-neutral-500 mt-1">
+                  {reviews.length} customer insight{reviews.length !== 1 ? "s" : ""}
+                </p>
+              </div>
+              <div className="w-full sm:w-56 space-y-1.5">
+                {ratingBuckets.map((b) => (
+                  <div
+                    key={b.star}
+                    className="flex items-center gap-2 text-[11px] font-brand-mono"
+                  >
+                    <span className="w-7">{b.star}★</span>
+                    <div className="flex-1 h-2 bg-neutral-100 rounded-full overflow-hidden">
+                      <div
+                        data-rating-bar
+                        style={{ width: `${b.pct}%` }}
+                        className="h-full bg-[#0b0b0c] rounded-full"
+                      />
+                    </div>
+                    <span className="w-4 text-right text-neutral-500">
+                      {b.count}
                     </span>
                   </div>
-                  <h3 className="font-bold text-neutral-900 mt-1">
-                    {review.title}
-                  </h3>
-                  <p className="text-sm text-neutral-600 mt-1.5 leading-relaxed">
-                    {review.comment}
-                  </p>
-                  <p className="text-xs text-neutral-500 font-brand-mono mt-2">
-                    — {review.authorName}
-                  </p>
-                </article>
-              ))}
+                ))}
+              </div>
             </div>
-          )}
-        </div>
 
-        <aside className="bg-white rounded-2xl wp-box-shadow p-6 h-fit">
-          <h3 className="text-lg font-bold font-brand-mono mb-4">
-            Write a Review
-          </h3>
-          {reviewSuccess && (
-            <p className="text-xs p-2.5 rounded bg-green-50 border border-green-200 text-green-700 mb-3">
-              {reviewSuccess}
-            </p>
-          )}
-          {reviewError && (
-            <p className="text-xs p-2.5 rounded bg-red-50 border border-red-200 text-red-700 mb-3">
-              {reviewError}
-            </p>
-          )}
-          <form onSubmit={handleReviewSubmit} className="space-y-3">
-            <div>
-              <label className="block text-xs font-semibold font-brand-mono mb-1">
-                Rating
-              </label>
+            {reviews.length === 0 ? (
+              <p className="text-neutral-500 font-brand-mono text-sm">
+                No reviews yet. Be the first to rate this silhouette.
+              </p>
+            ) : (
+              <div className="divide-y divide-black/10">
+                {reviews.map((review) => (
+                  <article
+                    key={review.id}
+                    data-review-card
+                    className="py-5 first:pt-0"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-amber-500 text-sm">
+                        {"★".repeat(review.rating)}
+                        <span className="text-neutral-200">
+                          {"★".repeat(5 - review.rating)}
+                        </span>
+                      </span>
+                      <span className="text-[11px] text-neutral-400 font-brand-mono">
+                        {new Date(review.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <h3 className="font-display font-bold text-lg text-[#0b0b0c] mt-1">
+                      {review.title}
+                    </h3>
+                    <p className="text-sm text-neutral-600 mt-1.5 leading-relaxed">
+                      {review.comment}
+                    </p>
+                    <p className="text-[11px] text-neutral-400 font-brand-mono uppercase tracking-wider mt-2">
+                      — {review.authorName}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <aside className="lg:col-span-4 bg-[#0b0b0c] text-white rounded-[28px] p-7 h-fit space-y-4">
+            <h3 className="font-display text-2xl font-bold">Write a Review</h3>
+            {reviewSuccess && (
+              <p className="text-xs p-3 rounded-xl bg-[#c8ff00]/15 border border-[#c8ff00]/40 text-[#c8ff00]">
+                {reviewSuccess}
+              </p>
+            )}
+            {reviewError && (
+              <p className="text-xs p-3 rounded-xl bg-red-500/15 border border-red-400/40 text-red-300">
+                {reviewError}
+              </p>
+            )}
+            <form onSubmit={handleReviewSubmit} className="space-y-3">
               <select
                 value={rating}
                 onChange={(e) => setRating(Number(e.target.value))}
-                className="w-full h-10 px-3 border border-neutral-300 rounded-md text-sm"
+                className="w-full h-11 px-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white"
               >
-                <option value={5}>5 Stars — Excellent</option>
-                <option value={4}>4 Stars — Good</option>
-                <option value={3}>3 Stars — Average</option>
-                <option value={2}>2 Stars — Fair</option>
-                <option value={1}>1 Star — Poor</option>
+                <option className="text-black" value={5}>5 Stars — Excellent</option>
+                <option className="text-black" value={4}>4 Stars — Good</option>
+                <option className="text-black" value={3}>3 Stars — Average</option>
+                <option className="text-black" value={2}>2 Stars — Fair</option>
+                <option className="text-black" value={1}>1 Star — Poor</option>
               </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold font-brand-mono mb-1">
-                Title
-              </label>
               <input
                 type="text"
                 required
-                placeholder="Great fit and quality"
+                placeholder="Review headline"
                 value={reviewTitle}
                 onChange={(e) => setReviewTitle(e.target.value)}
-                className="w-full p-2.5 border border-neutral-300 rounded-md text-sm"
+                className="w-full h-11 px-3 rounded-xl bg-white/10 border border-white/15 text-sm placeholder:text-white/40"
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold font-brand-mono mb-1">
-                Comment
-              </label>
               <textarea
                 required
                 rows={3}
-                placeholder="Share your experience with this product..."
+                placeholder="Fit, comfort, material quality..."
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
-                className="w-full p-2.5 border border-neutral-300 rounded-md text-sm"
+                className="w-full p-3 rounded-xl bg-white/10 border border-white/15 text-sm placeholder:text-white/40"
               />
-            </div>
-            <button
-              type="submit"
-              disabled={submittingReview}
-              className="w-full h-10 rounded-md bg-black text-white text-sm font-brand-mono font-bold hover:bg-neutral-800 cursor-pointer disabled:bg-neutral-400"
-            >
-              {user
-                ? submittingReview
-                  ? "Posting..."
-                  : "Post Review"
-                : "Sign In to Review"}
-            </button>
-          </form>
-        </aside>
-      </section>
-
-      {/* Related Products */}
-      {relatedProducts.length > 0 && (
-        <section>
-          <h2 className="text-2xl font-bold font-brand-mono mb-6">
-            You May Also Like
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {relatedProducts.map((rel) => (
-              <ProductCard key={rel.id} product={rel} />
-            ))}
-          </div>
+              <button
+                type="submit"
+                disabled={submittingReview}
+                className="wp-button-acid w-full"
+              >
+                {user
+                  ? submittingReview
+                    ? "Posting..."
+                    : "Publish Review"
+                  : "Sign In to Review"}
+              </button>
+            </form>
+          </aside>
         </section>
-      )}
+
+        {/* Related Products */}
+        {relatedProducts.length > 0 && (
+          <section data-rel-sec>
+            <h2 className="font-display text-3xl sm:text-4xl font-black mb-8">
+              You May Also Like
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {relatedProducts.map((rel) => (
+                <div key={rel.id} data-rel-card>
+                  <ProductCard product={rel} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
     </main>
   );
 }

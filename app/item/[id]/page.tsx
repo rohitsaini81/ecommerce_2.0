@@ -50,8 +50,11 @@ export default function ItemDetailPage({
   return (
     <Suspense
       fallback={
-        <main className="max-w-5xl mx-auto px-6 py-16 text-center font-brand-mono text-neutral-500">
-          Loading product details...
+        <main className="min-h-screen bg-[#f4f2ec] pt-24 pb-20 px-5 sm:px-8">
+          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 animate-pulse">
+            <div className="lg:col-span-7 aspect-[4/4.2] rounded-[30px] bg-black/8" />
+            <div className="lg:col-span-5 h-[520px] rounded-[30px] bg-white border border-black/5" />
+          </div>
         </main>
       }
     >

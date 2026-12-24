@@ -55,8 +55,16 @@ export default function ItemsCategoryPage({
   return (
     <Suspense
       fallback={
-        <main className="max-w-7xl mx-auto px-6 py-16 text-center font-brand-mono text-neutral-500">
-          Loading products...
+        <main className="min-h-screen bg-[#faf9f6] pt-24 pb-20 px-5 sm:px-8">
+          <div className="max-w-7xl mx-auto animate-pulse space-y-8">
+            <div className="h-16 w-64 rounded-2xl bg-black/8" />
+            <div className="h-14 w-full rounded-2xl bg-black/5" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-[380px] rounded-3xl bg-black/6" />
+              ))}
+            </div>
+          </div>
         </main>
       }
     >
