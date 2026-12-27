@@ -5,10 +5,8 @@ import Link from "next/link";
 import { gsap, prefersReducedMotion, registerGsap } from "@/lib/gsap";
 
 export default function ErrorPage({
-  error,
   reset,
 }: {
-  error: Error & { digest?: string };
   reset: () => void;
 }) {
   const codeRef = useRef<HTMLHeadingElement>(null);
@@ -42,7 +40,7 @@ export default function ErrorPage({
           ERROR
         </h1>
         <p className="text-white/65 text-sm font-brand-mono">
-          {error.message || "Please try again in a moment."}
+          Something went wrong. Please try again in a moment.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
           <button type="button" onClick={() => reset()} className="wp-button-acid">
