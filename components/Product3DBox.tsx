@@ -96,155 +96,50 @@ const DEFAULT_MODEL_URL = "/models/female3d/scene.gltf";
 const FLOOR_Y = -1.35;
 const TARGET_MODEL_HEIGHT = 2.75;
 
-const BOX_FACE_PALETTES = [
-  { from: "#1f4dff", to: "#00d4ff", accent: "#c8ff00", label: "3D" },
-  { from: "#ff3d00", to: "#ff9900", accent: "#ffffff", label: "WP" },
-  { from: "#0b0b0c", to: "#1f4dff", accent: "#c8ff00", label: "LOAD" },
-  { from: "#7c3aed", to: "#ec4899", accent: "#c8ff00", label: "3D" },
-  { from: "#059669", to: "#c8ff00", accent: "#0b0b0c", label: "WP" },
-  { from: "#f59e0b", to: "#ff3d00", accent: "#ffffff", label: "3D" },
-] as const;
-
-function createFaceTexture(
-  from: string,
-  to: string,
-  accent: string,
-  label: string
-): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-
-  if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, size, size);
-    grad.addColorStop(0, from);
-    grad.addColorStop(1, to);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-
-    // Diagonal geometric stripe accent
-    ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-    ctx.beginPath();
-    ctx.moveTo(0, size * 0.65);
-    ctx.lineTo(size, size * 0.2);
-    ctx.lineTo(size, size * 0.42);
-    ctx.lineTo(0, size * 0.87);
-    ctx.closePath();
-    ctx.fill();
-
-    // Inner frame border
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(18, 18, size - 36, size - 36);
-
-    // Corner dots
-    ctx.fillStyle = accent;
-    for (const [cx, cy] of [
-      [38, 38],
-      [size - 38, 38],
-      [38, size - 38],
-      [size - 38, size - 38],
-    ]) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Centered bold label
-    ctx.fillStyle = accent;
-    ctx.font = "900 56px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label, size / 2, size / 2 + 2);
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
 function LoadingProductBox({ hovered }: { hovered: boolean }) {
   const groupRef = useRef<THREE.Group>(null);
-  const ringRef = useRef<THREE.Mesh>(null);
 
-  const { textures, edgesGeometry } = useMemo(() => {
-    const faceTextures = BOX_FACE_PALETTES.map((p) =>
-      createFaceTexture(p.from, p.to, p.accent, p.label)
-    );
-    const boxGeo = new THREE.BoxGeometry(1.05, 1.05, 1.05);
+  const edgesGeometry = useMemo(() => {
+    const boxGeo = new THREE.BoxGeometry(0.58, 0.58, 0.58);
     const edges = new THREE.EdgesGeometry(boxGeo);
     boxGeo.dispose();
-    return { textures: faceTextures, edgesGeometry: edges };
+    return edges;
   }, []);
 
   useEffect(() => {
     return () => {
-      textures.forEach((t) => t.dispose());
       edgesGeometry.dispose();
     };
-  }, [textures, edgesGeometry]);
+  }, [edgesGeometry]);
 
   useFrame((state, delta) => {
     const group = groupRef.current;
-    if (group) {
-      group.position.y = Math.sin(state.clock.elapsedTime * 1.8) * 0.1;
-      const targetScale = hovered ? 1.12 : 1;
-      group.scale.lerp(
-        new THREE.Vector3(targetScale, targetScale, targetScale),
-        0.12
-      );
-      if (!hovered) {
-        group.rotation.y += delta * 0.55;
-        group.rotation.x = Math.sin(state.clock.elapsedTime * 0.7) * 0.22;
-      }
-    }
-    if (ringRef.current) {
-      ringRef.current.rotation.z -= delta * 0.85;
+    if (!group) return;
+    group.position.y = Math.sin(state.clock.elapsedTime * 1.8) * 0.06;
+    const targetScale = hovered ? 1.12 : 1;
+    group.scale.lerp(
+      new THREE.Vector3(targetScale, targetScale, targetScale),
+      0.12
+    );
+    if (!hovered) {
+      group.rotation.y += delta * 0.7;
+      group.rotation.x += delta * 0.25;
     }
   });
 
   return (
     <group ref={groupRef}>
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={[1.05, 1.05, 1.05]} />
-        {textures
-          ? textures.map((tex, idx) => (
-              <meshStandardMaterial
-                key={idx}
-                attach={`material-${idx}`}
-                map={tex}
-                roughness={0.28}
-                metalness={0.18}
-              />
-            ))
-          : (
-            <meshStandardMaterial
-              color="#1f4dff"
-              roughness={0.3}
-              metalness={0.25}
-            />
-          )}
-      </mesh>
-
-      {edgesGeometry && (
-        <lineSegments geometry={edgesGeometry}>
-          <lineBasicMaterial color="#c8ff00" />
-        </lineSegments>
-      )}
-
-      <mesh ref={ringRef} rotation={[Math.PI / 2.6, 0.3, 0]}>
-        <torusGeometry args={[0.92, 0.025, 12, 64]} />
+      <mesh>
+        <boxGeometry args={[0.58, 0.58, 0.58]} />
         <meshStandardMaterial
-          color="#c8ff00"
-          emissive="#c8ff00"
-          emissiveIntensity={0.45}
-          roughness={0.25}
-          metalness={0.6}
+          color="#111114"
+          roughness={0.3}
+          metalness={0.4}
         />
       </mesh>
+      <lineSegments geometry={edgesGeometry}>
+        <lineBasicMaterial color="#c8ff00" />
+      </lineSegments>
     </group>
   );
 }
