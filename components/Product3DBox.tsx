@@ -403,7 +403,7 @@ export function Product3DBox({
           antialias: highQuality,
           powerPreference: highQuality ? "high-performance" : "low-power",
         }}
-        camera={{ position: [0.4, 0.35, 4.1], fov: 40 }}
+        camera={{ position: [0.73, 0.64, 7.44], fov: 40 }}
         className="w-full h-full cursor-grab active:cursor-grabbing"
       >
         <color attach="background" args={["#111114"]} />
@@ -464,24 +464,23 @@ export function Product3DBox({
       <div className="pointer-events-none absolute top-5 left-5 flex flex-col gap-1.5 px-3.5 py-2 rounded-2xl bg-black/70 border border-white/15 backdrop-blur-md min-w-[170px]">
         <div className="flex items-center gap-2">
           <span
-            className={`w-2 h-2 rounded-full ${
-              loadError
-                ? "bg-red-400"
-                : gltf
+            className={`w-2 h-2 rounded-full ${loadError
+              ? "bg-red-400"
+              : gltf
                 ? "bg-[#c8ff00]"
                 : "bg-[#c8ff00] animate-pulse"
-            }`}
+              }`}
           />
           <span className="text-[10px] font-brand-mono uppercase tracking-[0.18em] text-white font-bold">
             {loadError
               ? "3D Box Fallback"
               : gltf
-              ? highQuality
-                ? "3D • Standard"
-                : "3D • Low Specs"
-              : progress > 0
-              ? `Loading Model ${progress}%`
-              : "Loading Model..."}
+                ? highQuality
+                  ? "3D • Standard"
+                  : "3D • Low Specs"
+                : progress > 0
+                  ? `Loading Model ${progress}%`
+                  : "Loading Model..."}
           </span>
         </div>
         {isLoadingModel && (
@@ -526,11 +525,10 @@ export function Product3DBox({
                   prev === "disabled" ? "standard" : "disabled"
                 )
               }
-              className={`h-8 px-3 rounded-lg border text-[10px] font-brand-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-                materialsDisabled
-                  ? "bg-[#ff3d00]/20 text-[#ff8a65] border-[#ff3d00]/50 hover:bg-[#c8ff00] hover:text-[#0b0b0c] hover:border-[#c8ff00]"
-                  : "bg-white/10 text-white border-white/20 hover:bg-[#ff3d00] hover:border-[#ff3d00]"
-              }`}
+              className={`h-8 px-3 rounded-lg border text-[10px] font-brand-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${materialsDisabled
+                ? "bg-[#ff3d00]/20 text-[#ff8a65] border-[#ff3d00]/50 hover:bg-[#c8ff00] hover:text-[#0b0b0c] hover:border-[#c8ff00]"
+                : "bg-white/10 text-white border-white/20 hover:bg-[#ff3d00] hover:border-[#ff3d00]"
+                }`}
             >
               {materialsDisabled ? "Enable Material" : "Disable Material"}
             </button>
@@ -538,11 +536,10 @@ export function Product3DBox({
             <button
               type="button"
               onClick={() => setHighQuality((prev) => !prev)}
-              className={`h-8 px-3 rounded-lg border text-[10px] font-brand-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-                highQuality
-                  ? "bg-[#c8ff00] text-[#0b0b0c] border-[#c8ff00]"
-                  : "bg-white/10 text-white border-white/20 hover:bg-white/20"
-              }`}
+              className={`h-8 px-3 rounded-lg border text-[10px] font-brand-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${highQuality
+                ? "bg-[#c8ff00] text-[#0b0b0c] border-[#c8ff00]"
+                : "bg-white/10 text-white border-white/20 hover:bg-white/20"
+                }`}
             >
               {highQuality ? "Quality: High" : "Quality: Low"}
             </button>
