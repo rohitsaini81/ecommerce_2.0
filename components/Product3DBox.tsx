@@ -333,8 +333,8 @@ export function Product3DBox({
   title,
   modelUrl = DEFAULT_MODEL_URL,
 }: Product3DBoxProps) {
-  const [autoRotate, setAutoRotate] = useState(false);
-  const [playAnimation, setPlayAnimation] = useState(false);
+  const [autoRotate, setAutoRotate] = useState(true);
+  const [playAnimation, setPlayAnimation] = useState(true);
   const [materialMode, setMaterialMode] = useState<MaterialMode>("disabled");
   const [highQuality, setHighQuality] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(true);
