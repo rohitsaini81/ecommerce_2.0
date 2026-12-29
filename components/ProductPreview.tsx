@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAppDispatch } from "@/store/hooks";
@@ -15,6 +16,19 @@ import {
   SplitText,
   WP_EASE,
 } from "@/lib/gsap";
+
+const Product3DBox = dynamic(
+  () => import("@/components/Product3DBox").then((m) => m.Product3DBox),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-full bg-[#111114] text-white/70 flex flex-col items-center justify-center gap-3 font-brand-mono text-xs uppercase tracking-widest">
+        <span className="w-8 h-8 rounded-lg border-2 border-[#c8ff00] border-t-transparent animate-spin" />
+        Loading 3D view...
+      </div>
+    ),
+  }
+);
 
 interface ProductPreviewProps {
   product: ProductDTO;
@@ -38,6 +52,7 @@ export function ProductPreview({
   const [selectedSize, setSelectedSize] = useState(sizeOptions[0] || "One Size");
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [show3D, setShow3D] = useState(false);
 
   const [reviews, setReviews] = useState<ReviewDTO[]>(initialReviews);
   const [rating, setRating] = useState(5);
@@ -278,19 +293,57 @@ export function ProductPreview({
             <div className="lg:col-span-7 lg:sticky lg:top-24">
               <div
                 data-stage-media
-                onMouseMove={handleImageMove}
-                onMouseLeave={handleImageLeave}
-                className="relative aspect-[4/4.2] rounded-[30px] overflow-hidden bg-[#e7e3da] border border-black/10 shadow-2xl cursor-zoom-in"
+                onMouseMove={show3D ? undefined : handleImageMove}
+                onMouseLeave={show3D ? undefined : handleImageLeave}
+                className={`relative aspect-[4/4.2] rounded-[30px] overflow-hidden border border-black/10 shadow-2xl ${
+                  show3D ? "bg-[#111114]" : "bg-[#e7e3da] cursor-zoom-in"
+                }`}
               >
-                <img
-                  ref={imgRef}
-                  src={product.imageUrl}
-                  alt={product.title}
-                  className="w-full h-full object-cover will-change-transform"
-                />
-                <span className="absolute bottom-5 left-5 px-3 py-1.5 rounded-full bg-black/65 text-white text-[10px] font-brand-mono uppercase tracking-widest backdrop-blur-md">
-                  Move cursor to inspect
-                </span>
+                {show3D ? (
+                  <Product3DBox
+                    imageUrl={product.imageUrl}
+                    title={product.title}
+                  />
+                ) : (
+                  <>
+                    <img
+                      ref={imgRef}
+                      src={product.imageUrl}
+                      alt={product.title}
+                      className="w-full h-full object-cover will-change-transform"
+                    />
+                    <span className="absolute bottom-5 left-5 px-3 py-1.5 rounded-full bg-black/65 text-white text-[10px] font-brand-mono uppercase tracking-widest backdrop-blur-md">
+                      Move cursor to inspect
+                    </span>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShow3D((prev) => !prev)}
+                  aria-pressed={show3D}
+                  className={`absolute top-5 right-5 z-20 inline-flex items-center gap-2 h-10 px-4 rounded-full font-brand-mono text-[11px] font-extrabold uppercase tracking-wider backdrop-blur-md border transition-all cursor-pointer shadow-lg ${
+                    show3D
+                      ? "bg-[#c8ff00] text-[#0b0b0c] border-[#0b0b0c]"
+                      : "bg-[#0b0b0c]/85 text-[#c8ff00] border-white/15 hover:bg-[#c8ff00] hover:text-[#0b0b0c]"
+                  }`}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                    <line x1="12" y1="22.08" x2="12" y2="12" />
+                  </svg>
+                  {show3D ? "Photo View" : "3D View"}
+                </button>
               </div>
             </div>
 

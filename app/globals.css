@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@source not "./assets";
+@source not "../public";
 
 :root {
   --background: #f7f5f0;
