@@ -92,7 +92,7 @@ interface Product3DBoxProps {
   modelUrl?: string;
 }
 
-const DEFAULT_MODEL_URL = "/models/realistic_female.glb";
+const DEFAULT_MODEL_URL = "/models/female3d/scene.gltf";
 const FLOOR_Y = -1.35;
 const TARGET_MODEL_HEIGHT = 2.75;
 
