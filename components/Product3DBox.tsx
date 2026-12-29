@@ -304,21 +304,61 @@ function disposeObjectTree(root: THREE.Object3D) {
   });
 }
 
+type MaterialMode = "disabled" | "basic" | "wireframe" | "lambert" | "standard";
+
 function CharacterModel({
   gltf,
   playAnimation,
+  materialMode,
+  highQuality,
 }: {
   gltf: GLTF;
   playAnimation: boolean;
+  materialMode: MaterialMode;
+  highQuality: boolean;
 }) {
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const originalMaterialsRef = useRef<
+    Map<THREE.Mesh, THREE.Material | THREE.Material[]>
+  >(new Map());
+  const lambertCacheRef = useRef<
+    Map<THREE.Mesh, THREE.Material | THREE.Material[]>
+  >(new Map());
+
+  const sharedOverrides = useMemo(() => {
+    const disabled = new THREE.MeshLambertMaterial({
+      color: "#b4b4bd",
+      side: THREE.DoubleSide,
+    });
+    const basic = new THREE.MeshBasicMaterial({
+      color: "#c8cbd4",
+      side: THREE.DoubleSide,
+    });
+    const wireframe = new THREE.MeshBasicMaterial({
+      color: "#c8ff00",
+      wireframe: true,
+    });
+    return { disabled, basic, wireframe };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      sharedOverrides.disabled.dispose();
+      sharedOverrides.basic.dispose();
+      sharedOverrides.wireframe.dispose();
+    };
+  }, [sharedOverrides]);
 
   useEffect(() => {
     const model = gltf.scene;
+    const origMap = originalMaterialsRef.current;
+    const lambMap = lambertCacheRef.current;
+    origMap.clear();
+    lambMap.clear();
+
     model.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
+        origMap.set(obj, obj.material);
       }
     });
 
@@ -330,10 +370,60 @@ function CharacterModel({
     }
 
     return () => {
+      // Restore original materials so root disposal cleans them up cleanly
+      for (const [mesh, orig] of origMap.entries()) {
+        mesh.material = orig;
+      }
+      for (const cached of lambMap.values()) {
+        const list = Array.isArray(cached) ? cached : [cached];
+        list.forEach((m) => m.dispose());
+      }
+      origMap.clear();
+      lambMap.clear();
       mixerRef.current?.stopAllAction();
       mixerRef.current = null;
     };
   }, [gltf]);
+
+  useEffect(() => {
+    const model = gltf.scene;
+    const origMap = originalMaterialsRef.current;
+    const lambMap = lambertCacheRef.current;
+
+    const toLambert = (mat: THREE.Material): THREE.Material => {
+      const std = mat as THREE.MeshStandardMaterial;
+      return new THREE.MeshLambertMaterial({
+        color: std.color ? std.color.clone() : new THREE.Color("#d4d4d8"),
+        map: std.map ?? null,
+        side: THREE.DoubleSide,
+      });
+    };
+
+    model.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      obj.castShadow = highQuality;
+      obj.receiveShadow = highQuality;
+
+      if (materialMode === "disabled") {
+        obj.material = sharedOverrides.disabled;
+      } else if (materialMode === "basic") {
+        obj.material = sharedOverrides.basic;
+      } else if (materialMode === "wireframe") {
+        obj.material = sharedOverrides.wireframe;
+      } else if (materialMode === "lambert") {
+        let cached = lambMap.get(obj);
+        if (!cached) {
+          const orig = origMap.get(obj) ?? obj.material;
+          cached = Array.isArray(orig) ? orig.map(toLambert) : toLambert(orig);
+          lambMap.set(obj, cached);
+        }
+        obj.material = cached;
+      } else {
+        const orig = origMap.get(obj);
+        if (orig) obj.material = orig;
+      }
+    });
+  }, [gltf, materialMode, highQuality, sharedOverrides]);
 
   useFrame((_state, delta) => {
     if (playAnimation && mixerRef.current) {
@@ -348,8 +438,11 @@ export function Product3DBox({
   title,
   modelUrl = DEFAULT_MODEL_URL,
 }: Product3DBoxProps) {
-  const [autoRotate, setAutoRotate] = useState(true);
-  const [playAnimation, setPlayAnimation] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [playAnimation, setPlayAnimation] = useState(false);
+  const [materialMode, setMaterialMode] = useState<MaterialMode>("disabled");
+  const [highQuality, setHighQuality] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(true);
   const [hovered, setHovered] = useState(false);
 
   const [gltf, setGltf] = useState<GLTF | null>(null);
@@ -398,6 +491,7 @@ export function Product3DBox({
 
   const isLoadingModel = !gltf && !loadError;
   const hasAnimations = Boolean(gltf && gltf.animations.length > 0);
+  const materialsDisabled = materialMode === "disabled";
 
   return (
     <div
@@ -407,41 +501,62 @@ export function Product3DBox({
       aria-label={`Interactive 3D preview for ${title}`}
     >
       <Canvas
-        shadows
-        dpr={[1, 2]}
+        key={highQuality ? "hq" : "low"}
+        shadows={highQuality}
+        dpr={highQuality ? [1, 2] : 1}
+        gl={{
+          antialias: highQuality,
+          powerPreference: highQuality ? "high-performance" : "low-power",
+        }}
         camera={{ position: [0.4, 0.35, 4.1], fov: 40 }}
         className="w-full h-full cursor-grab active:cursor-grabbing"
       >
         <color attach="background" args={["#111114"]} />
 
-        {/* Local offline studio lighting rig */}
-        <ambientLight intensity={0.85} />
-        <hemisphereLight args={["#f7f5f0", "#1f4dff", 0.65]} />
+        {/* Low-spec lighting by default; studio rig only when High Quality is enabled */}
+        <ambientLight intensity={highQuality ? 0.85 : 1.0} />
         <directionalLight
           position={[4, 6, 5]}
-          intensity={1.75}
-          castShadow
-          shadow-mapSize={[1024, 1024]}
+          intensity={highQuality ? 1.75 : 1.15}
+          castShadow={highQuality}
+          shadow-mapSize={highQuality ? [1024, 1024] : [512, 512]}
         />
-        <directionalLight position={[-4, 3, -3]} intensity={0.65} color="#c8ff00" />
-        <pointLight position={[2, 1, -4]} intensity={0.55} color="#1f4dff" />
+        {highQuality && (
+          <>
+            <hemisphereLight args={["#f7f5f0", "#1f4dff", 0.65]} />
+            <directionalLight
+              position={[-4, 3, -3]}
+              intensity={0.65}
+              color="#c8ff00"
+            />
+            <pointLight position={[2, 1, -4]} intensity={0.55} color="#1f4dff" />
+          </>
+        )}
 
         {gltf ? (
-          <CharacterModel gltf={gltf} playAnimation={playAnimation} />
+          <CharacterModel
+            gltf={gltf}
+            playAnimation={playAnimation}
+            materialMode={materialMode}
+            highQuality={highQuality}
+          />
         ) : (
           <LoadingProductBox hovered={hovered} />
         )}
 
-        <ContactShadows
-          position={[0, FLOOR_Y, 0]}
-          opacity={0.5}
-          scale={6}
-          blur={2.2}
-          far={4}
-        />
+        {highQuality && (
+          <ContactShadows
+            position={[0, FLOOR_Y, 0]}
+            opacity={0.5}
+            scale={6}
+            blur={2.2}
+            far={4}
+          />
+        )}
 
         <OrbitControls
           enablePan={false}
+          enableDamping={highQuality}
           target={[0, 0, 0]}
           minDistance={1.8}
           maxDistance={7.5}
@@ -451,7 +566,7 @@ export function Product3DBox({
       </Canvas>
 
       {/* Top-Left Status / Loading Progress Pill */}
-      <div className="pointer-events-none absolute top-5 left-5 flex flex-col gap-1.5 px-3.5 py-2 rounded-2xl bg-black/65 border border-white/15 backdrop-blur-md min-w-[170px]">
+      <div className="pointer-events-none absolute top-5 left-5 flex flex-col gap-1.5 px-3.5 py-2 rounded-2xl bg-black/70 border border-white/15 backdrop-blur-md min-w-[170px]">
         <div className="flex items-center gap-2">
           <span
             className={`w-2 h-2 rounded-full ${
@@ -466,7 +581,9 @@ export function Product3DBox({
             {loadError
               ? "3D Box Fallback"
               : gltf
-              ? "3D Character View"
+              ? highQuality
+                ? "3D • Standard"
+                : "3D • Low Specs"
               : progress > 0
               ? `Loading Model ${progress}%`
               : "Loading Model..."}
@@ -487,28 +604,83 @@ export function Product3DBox({
         )}
       </div>
 
-      {/* Bottom Controls */}
-      <div className="absolute bottom-5 inset-x-5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <span className="px-3 py-1.5 rounded-full bg-black/60 border border-white/15 text-white/80 text-[10px] font-brand-mono uppercase tracking-widest backdrop-blur-md">
-          Drag to rotate &bull; Scroll to zoom
-        </span>
-        <div className="flex items-center gap-2 pointer-events-auto">
-          {hasAnimations && (
+      {/* Bottom Options Panel */}
+      <div className="absolute bottom-4 inset-x-4 flex flex-col gap-2 pointer-events-none">
+        {optionsOpen && (
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2 p-2.5 rounded-2xl bg-black/75 border border-white/15 backdrop-blur-md">
+            <label className="flex items-center gap-2 text-[10px] font-brand-mono uppercase tracking-wider text-white/75">
+              <span>Material</span>
+              <select
+                aria-label="Select 3D material mode"
+                value={materialMode}
+                onChange={(e) => setMaterialMode(e.target.value as MaterialMode)}
+                className="h-8 px-2.5 rounded-lg bg-[#18181b] border border-white/20 text-white text-[11px] font-brand-mono outline-none focus:border-[#c8ff00] cursor-pointer"
+              >
+                <option value="disabled">Disabled (Low-Spec Clay)</option>
+                <option value="basic">Unlit Flat</option>
+                <option value="wireframe">Wireframe</option>
+                <option value="lambert">Diffuse Only (Lambert)</option>
+                <option value="standard">Standard PBR (Full)</option>
+              </select>
+            </label>
+
             <button
               type="button"
-              onClick={() => setPlayAnimation((prev) => !prev)}
-              className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-[#c8ff00] hover:text-[#0b0b0c] text-white border border-white/20 text-[10px] font-brand-mono font-bold uppercase tracking-widest backdrop-blur-md transition-colors cursor-pointer"
+              onClick={() =>
+                setMaterialMode((prev) =>
+                  prev === "disabled" ? "standard" : "disabled"
+                )
+              }
+              className={`h-8 px-3 rounded-lg border text-[10px] font-brand-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                materialsDisabled
+                  ? "bg-[#ff3d00]/20 text-[#ff8a65] border-[#ff3d00]/50 hover:bg-[#c8ff00] hover:text-[#0b0b0c] hover:border-[#c8ff00]"
+                  : "bg-white/10 text-white border-white/20 hover:bg-[#ff3d00] hover:border-[#ff3d00]"
+              }`}
             >
-              {playAnimation ? "Pause Pose" : "Play Pose"}
+              {materialsDisabled ? "Enable Material" : "Disable Material"}
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={() => setHighQuality((prev) => !prev)}
+              className={`h-8 px-3 rounded-lg border text-[10px] font-brand-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                highQuality
+                  ? "bg-[#c8ff00] text-[#0b0b0c] border-[#c8ff00]"
+                  : "bg-white/10 text-white border-white/20 hover:bg-white/20"
+              }`}
+            >
+              {highQuality ? "Quality: High" : "Quality: Low"}
+            </button>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => setAutoRotate((prev) => !prev)}
-            className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-[#c8ff00] hover:text-[#0b0b0c] text-white border border-white/20 text-[10px] font-brand-mono font-bold uppercase tracking-widest backdrop-blur-md transition-colors cursor-pointer"
+            onClick={() => setOptionsOpen((prev) => !prev)}
+            className="pointer-events-auto px-3 py-1.5 rounded-full bg-black/70 border border-white/20 text-white text-[10px] font-brand-mono font-bold uppercase tracking-widest backdrop-blur-md hover:bg-[#c8ff00] hover:text-[#0b0b0c] transition-colors cursor-pointer"
           >
-            {autoRotate ? "Pause Spin" : "Auto Spin"}
+            {optionsOpen ? "Hide Options" : "Options"}
           </button>
+
+          <div className="flex items-center gap-2 pointer-events-auto">
+            {hasAnimations && (
+              <button
+                type="button"
+                onClick={() => setPlayAnimation((prev) => !prev)}
+                className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-[#c8ff00] hover:text-[#0b0b0c] text-white border border-white/20 text-[10px] font-brand-mono font-bold uppercase tracking-widest backdrop-blur-md transition-colors cursor-pointer"
+              >
+                {playAnimation ? "Pause Pose" : "Play Pose"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setAutoRotate((prev) => !prev)}
+              className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-[#c8ff00] hover:text-[#0b0b0c] text-white border border-white/20 text-[10px] font-brand-mono font-bold uppercase tracking-widest backdrop-blur-md transition-colors cursor-pointer"
+            >
+              {autoRotate ? "Pause Spin" : "Auto Spin"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
