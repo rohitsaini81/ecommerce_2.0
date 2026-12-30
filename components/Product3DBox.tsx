@@ -10,6 +10,7 @@ import {
   type GLTFLoaderPlugin,
 } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as THREE from "three";
+import { buildRiggedTShirt, type RiggedTShirtResult } from "@/lib/rigTShirt";
 
 interface SpecGlossExtension {
   diffuseFactor?: [number, number, number, number];
@@ -90,9 +91,11 @@ interface Product3DBoxProps {
   imageUrl: string;
   title: string;
   modelUrl?: string;
+  shirtUrl?: string;
 }
 
 const DEFAULT_MODEL_URL = "/models/female3d/scene.gltf";
+const DEFAULT_SHIRT_URL = "/models/tshirt/scene.gltf";
 const FLOOR_Y = -1.35;
 const TARGET_MODEL_HEIGHT = 2.75;
 
@@ -201,16 +204,39 @@ function disposeObjectTree(root: THREE.Object3D) {
 
 type MaterialMode = "disabled" | "basic" | "wireframe" | "lambert" | "standard";
 
+function isBuiltInShirtMaterial(
+  material: THREE.Material | THREE.Material[] | undefined
+): boolean {
+  if (!material) return false;
+  const mats = Array.isArray(material) ? material : [material];
+  return mats.some((m) =>
+    (m?.name || "").toLowerCase().includes("female_t_shirt")
+  );
+}
+
+function isBuiltInShirtMesh(
+  obj: THREE.Mesh,
+  origMap: Map<THREE.Mesh, THREE.Material | THREE.Material[]>
+): boolean {
+  const nameMatch = (obj.name || "").toLowerCase().includes("female_t_shirt");
+  if (nameMatch) return true;
+  return isBuiltInShirtMaterial(origMap.get(obj) ?? obj.material);
+}
+
 function CharacterModel({
   gltf,
+  shirtGltf,
   playAnimation,
   materialMode,
   highQuality,
+  wearShirt,
 }: {
   gltf: GLTF;
+  shirtGltf: GLTF | null;
   playAnimation: boolean;
   materialMode: MaterialMode;
   highQuality: boolean;
+  wearShirt: boolean;
 }) {
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const originalMaterialsRef = useRef<
@@ -219,6 +245,11 @@ function CharacterModel({
   const lambertCacheRef = useRef<
     Map<THREE.Mesh, THREE.Material | THREE.Material[]>
   >(new Map());
+  const riggedShirtRef = useRef<RiggedTShirtResult | null>(null);
+  const settingsRef = useRef({ wearShirt, materialMode, highQuality });
+  useEffect(() => {
+    settingsRef.current = { wearShirt, materialMode, highQuality };
+  }, [wearShirt, materialMode, highQuality]);
 
   const sharedOverrides = useMemo(() => {
     const disabled = new THREE.MeshLambertMaterial({
@@ -244,6 +275,7 @@ function CharacterModel({
     };
   }, [sharedOverrides]);
 
+  // Setup character materials, built-in shirt lookup, and animation mixer
   useEffect(() => {
     const model = gltf.scene;
     const origMap = originalMaterialsRef.current;
@@ -265,7 +297,6 @@ function CharacterModel({
     }
 
     return () => {
-      // Restore original materials so root disposal cleans them up cleanly
       for (const [mesh, orig] of origMap.entries()) {
         mesh.material = orig;
       }
@@ -280,8 +311,93 @@ function CharacterModel({
     };
   }, [gltf]);
 
+  // Automatically rig & skin the custom T-shirt onto female3d's exact 102-bone Skeleton in code
   useEffect(() => {
-    const model = gltf.scene;
+    if (!shirtGltf) return;
+    const origMap = originalMaterialsRef.current;
+    const lambMap = lambertCacheRef.current;
+
+    const rigged = buildRiggedTShirt(gltf.scene, shirtGltf.scene);
+    if (!rigged) return;
+
+    origMap.set(rigged.skinnedMesh, rigged.originalMaterial);
+    riggedShirtRef.current = rigged;
+
+    const {
+      wearShirt: currentWear,
+      materialMode: currentMode,
+      highQuality: currentHq,
+    } = settingsRef.current;
+
+    gltf.scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && isBuiltInShirtMesh(obj, origMap)) {
+        obj.visible = !currentWear;
+      }
+    });
+    rigged.skinnedMesh.visible = currentWear;
+    rigged.skinnedMesh.castShadow = currentHq;
+    rigged.skinnedMesh.receiveShadow = currentHq;
+
+    if (currentMode === "disabled") {
+      rigged.skinnedMesh.material = sharedOverrides.disabled;
+    } else if (currentMode === "basic") {
+      rigged.skinnedMesh.material = sharedOverrides.basic;
+    } else if (currentMode === "wireframe") {
+      rigged.skinnedMesh.material = sharedOverrides.wireframe;
+    } else if (currentMode === "lambert") {
+      const toLambert = (mat: THREE.Material): THREE.Material => {
+        const std = mat as THREE.MeshStandardMaterial;
+        return new THREE.MeshLambertMaterial({
+          color: std.color ? std.color.clone() : new THREE.Color("#d4d4d8"),
+          map: std.map ?? null,
+          side: THREE.DoubleSide,
+        });
+      };
+      const orig = rigged.originalMaterial;
+      const cached = Array.isArray(orig) ? orig.map(toLambert) : toLambert(orig);
+      lambMap.set(rigged.skinnedMesh, cached);
+      rigged.skinnedMesh.material = cached;
+    } else {
+      rigged.skinnedMesh.material = rigged.originalMaterial;
+    }
+
+    return () => {
+      const mesh = rigged.skinnedMesh;
+      origMap.delete(mesh);
+      const cached = lambMap.get(mesh);
+      if (cached) {
+        const list = Array.isArray(cached) ? cached : [cached];
+        list.forEach((m) => m.dispose());
+        lambMap.delete(mesh);
+      }
+      rigged.dispose();
+      riggedShirtRef.current = null;
+      gltf.scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh && isBuiltInShirtMesh(obj, origMap)) {
+          obj.visible = true;
+        }
+      });
+    };
+  }, [gltf, shirtGltf, sharedOverrides]);
+
+  // Apply shirt visibility across built-in and rigged custom T-shirt
+  useEffect(() => {
+    const origMap = originalMaterialsRef.current;
+    const rigged = riggedShirtRef.current;
+    const hasCustomShirt = Boolean(rigged);
+
+    gltf.scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && isBuiltInShirtMesh(obj, origMap)) {
+        obj.visible = !(wearShirt && hasCustomShirt);
+      }
+    });
+
+    if (!rigged) return;
+    rigged.skinnedMesh.visible = wearShirt;
+  }, [gltf, wearShirt]);
+
+  // Sync material mode across both the female body and the rigged T-shirt
+  useEffect(() => {
     const origMap = originalMaterialsRef.current;
     const lambMap = lambertCacheRef.current;
 
@@ -294,7 +410,7 @@ function CharacterModel({
       });
     };
 
-    model.traverse((obj) => {
+    gltf.scene.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
       obj.castShadow = highQuality;
       obj.receiveShadow = highQuality;
@@ -332,6 +448,7 @@ function CharacterModel({
 export function Product3DBox({
   title,
   modelUrl = DEFAULT_MODEL_URL,
+  shirtUrl = DEFAULT_SHIRT_URL,
 }: Product3DBoxProps) {
   const [autoRotate, setAutoRotate] = useState(true);
   const [playAnimation, setPlayAnimation] = useState(true);
@@ -340,7 +457,10 @@ export function Product3DBox({
   const [optionsOpen, setOptionsOpen] = useState(true);
   const [hovered, setHovered] = useState(false);
 
+  const [wearShirt, setWearShirt] = useState(true);
+
   const [gltf, setGltf] = useState<GLTF | null>(null);
+  const [shirtGltf, setShirtGltf] = useState<GLTF | null>(null);
   const [progress, setProgress] = useState<number>(0);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -349,6 +469,7 @@ export function Product3DBox({
     const loader = new GLTFLoader();
     loader.register((parser) => createSpecGlossPlugin(parser));
     let loadedScene: THREE.Object3D | null = null;
+    let loadedShirt: THREE.Object3D | null = null;
 
     loader.load(
       modelUrl,
@@ -376,13 +497,34 @@ export function Product3DBox({
       }
     );
 
+    loader.load(
+      shirtUrl,
+      (loaded) => {
+        if (!active) {
+          disposeObjectTree(loaded.scene);
+          return;
+        }
+        loadedShirt = loaded.scene;
+        setShirtGltf(loaded);
+      },
+      undefined,
+      (err) => {
+        if (!active) return;
+        console.error("T-shirt model load error:", err);
+      }
+    );
+
     return () => {
       active = false;
+      if (loadedShirt) {
+        loadedShirt.removeFromParent();
+        disposeObjectTree(loadedShirt);
+      }
       if (loadedScene) {
         disposeObjectTree(loadedScene);
       }
     };
-  }, [modelUrl]);
+  }, [modelUrl, shirtUrl]);
 
   const isLoadingModel = !gltf && !loadError;
   const hasAnimations = Boolean(gltf && gltf.animations.length > 0);
@@ -431,9 +573,11 @@ export function Product3DBox({
         {gltf ? (
           <CharacterModel
             gltf={gltf}
+            shirtGltf={shirtGltf}
             playAnimation={playAnimation}
             materialMode={materialMode}
             highQuality={highQuality}
+            wearShirt={wearShirt}
           />
         ) : (
           <LoadingProductBox hovered={hovered} />
@@ -542,6 +686,17 @@ export function Product3DBox({
                 }`}
             >
               {highQuality ? "Quality: High" : "Quality: Low"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setWearShirt((prev) => !prev)}
+              className={`h-8 px-3 rounded-lg border text-[10px] font-brand-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${wearShirt
+                ? "bg-[#c8ff00] text-[#0b0b0c] border-[#c8ff00]"
+                : "bg-white/10 text-white border-white/20 hover:bg-white/20"
+                }`}
+            >
+              {wearShirt ? "T-Shirt: ON" : "T-Shirt: OFF"}
             </button>
           </div>
         )}
