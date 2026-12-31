@@ -95,7 +95,7 @@ interface Product3DBoxProps {
 }
 
 const DEFAULT_MODEL_URL = "/models/female3d/scene.gltf";
-const DEFAULT_SHIRT_URL = "/models/tshirt/scene.gltf";
+const DEFAULT_SHIRT_URL = "/models/tshirt/fitted.glb";
 const FLOOR_Y = -1.35;
 const TARGET_MODEL_HEIGHT = 2.75;
 
@@ -311,7 +311,7 @@ function CharacterModel({
     };
   }, [gltf]);
 
-  // Automatically rig & skin the custom T-shirt onto female3d's exact 102-bone Skeleton in code
+  // Bind the Blender-authored garment to the animated character skeleton
   useEffect(() => {
     if (!shirtGltf) return;
     const origMap = originalMaterialsRef.current;

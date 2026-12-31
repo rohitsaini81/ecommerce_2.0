@@ -1,0 +1,11 @@
+Model Information:
+* title:	Sim Bytes_ Goth Turtleneck Top
+* source:	https://sketchfab.com/3d-models/sim-bytes--goth-turtleneck-top-e9c38fa5669a4780b3377a85e6af0d81
+* author:	SimBytes (https://sketchfab.com/SimBytes)
+
+Model License:
+* license type:	CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+* requirements:	Author must be credited. No commercial use.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Sim Bytes_ Goth Turtleneck Top" (https://sketchfab.com/3d-models/sim-bytes--goth-turtleneck-top-e9c38fa5669a4780b3377a85e6af0d81) by SimBytes (https://sketchfab.com/SimBytes) licensed under CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
