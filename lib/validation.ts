@@ -1,5 +1,20 @@
 import { z } from "zod";
 
+export const PHONE_REGEX = /^[+]?[0-9]{7,15}$/;
+
+export const requiredPhoneSchema = z
+  .string()
+  .trim()
+  .min(1, "Phone number is required")
+  .regex(PHONE_REGEX, "Please enter a valid phone number (7–15 digits)");
+
+export const optionalPhoneSchema = z
+  .string()
+  .trim()
+  .regex(PHONE_REGEX, "Please enter a valid phone number (7–15 digits)")
+  .optional()
+  .or(z.literal(""));
+
 export const registerSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
   email: z.string().trim().email("Please enter a valid email address"),
@@ -7,7 +22,7 @@ export const registerSchema = z.object({
     .string()
     .min(6, "Password must be at least 6 characters")
     .max(128),
-  phone: z.string().trim().max(30).optional().or(z.literal("")),
+  phone: optionalPhoneSchema,
 });
 
 export const loginSchema = z.object({
@@ -17,7 +32,7 @@ export const loginSchema = z.object({
 
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
-  phone: z.string().trim().max(30).optional().or(z.literal("")),
+  phone: requiredPhoneSchema,
 });
 
 export const addressSchema = z.object({
@@ -27,7 +42,7 @@ export const addressSchema = z.object({
   city: z.string().trim().min(2, "City is required").max(80),
   postalCode: z.string().trim().min(3, "Postal code is required").max(20),
   country: z.string().trim().min(2).max(80).default("United States"),
-  phone: z.string().trim().max(30).optional().or(z.literal("")),
+  phone: optionalPhoneSchema,
   isDefault: z.boolean().optional().default(false),
 });
 

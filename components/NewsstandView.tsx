@@ -166,7 +166,7 @@ export function NewsstandView({ articles }: { articles: NewsPost[] }) {
                   </p>
                 </div>
                 <span className="text-[11px] font-brand-mono uppercase tracking-widest font-bold text-[#171614]">
-                  Read More &nearr;
+                  Read More
                 </span>
               </div>
             </article>

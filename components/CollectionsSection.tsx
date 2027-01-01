@@ -133,21 +133,16 @@ export function CollectionsSection() {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
 
-            <div className="relative z-10 flex items-end justify-between gap-4">
-              <div>
-                <span className="text-[10px] font-brand-mono uppercase tracking-[0.22em] text-[#c8ff00]">
-                  0{index + 1} / {collection.type}
-                </span>
-                <h3 className="font-display text-2xl sm:text-3xl font-bold text-white mt-1 leading-tight">
-                  {collection.title}
-                </h3>
-                <p className="text-xs font-brand-mono text-white/75 mt-2 max-w-[230px]">
-                  {collection.subtitle}
-                </p>
-              </div>
-              <span className="w-11 h-11 shrink-0 rounded-full bg-[#c8ff00] text-black flex items-center justify-center text-lg font-bold transition-transform duration-300 group-hover:rotate-45">
-                &nearr;
+            <div className="relative z-10">
+              <span className="text-[10px] font-brand-mono uppercase tracking-[0.22em] text-[#c8ff00]">
+                0{index + 1} / {collection.type}
               </span>
+              <h3 className="font-display text-2xl sm:text-3xl font-bold text-white mt-1 leading-tight">
+                {collection.title}
+              </h3>
+              <p className="text-xs font-brand-mono text-white/75 mt-2 max-w-[230px]">
+                {collection.subtitle}
+              </p>
             </div>
           </Link>
         ))}

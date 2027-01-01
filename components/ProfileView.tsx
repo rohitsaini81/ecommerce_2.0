@@ -5,12 +5,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/StoreProvider";
 import type { AddressDTO, OrderDTO } from "@/lib/types";
+import { PHONE_REGEX } from "@/lib/validation";
 import {
   gsap,
   prefersReducedMotion,
   registerGsap,
   WP_EASE,
 } from "@/lib/gsap";
+
+function sanitizePhoneInput(value: string): string {
+  const hasPlus = value.trimStart().startsWith("+");
+  const digits = value.replace(/\D/g, "").slice(0, 15);
+  return hasPlus ? `+${digits}` : digits;
+}
 
 export function ProfileView() {
   const router = useRouter();
@@ -19,9 +26,10 @@ export function ProfileView() {
   const [addresses, setAddresses] = useState<AddressDTO[]>([]);
   const [activeTab, setActiveTab] = useState<"orders" | "addresses" | "account">("orders");
 
-  const [editName, setEditName] = useState("");
-  const [editPhone, setEditPhone] = useState("");
+  const [editName, setEditName] = useState<string | null>(null);
+  const [editPhone, setEditPhone] = useState<string | null>(null);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const [addrLabel, setAddrLabel] = useState("Home");
   const [addrName, setAddrName] = useState("");
@@ -88,18 +96,41 @@ export function ProfileView() {
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     setProfileMsg(null);
+    setProfileError(null);
+
+    const nameValue = (editName ?? user?.name ?? "").trim();
+    const phoneValue = (editPhone ?? user?.phone ?? "").trim();
+
+    if (nameValue.length < 2) {
+      setProfileError("Name must be at least 2 characters.");
+      return;
+    }
+    if (!phoneValue) {
+      setProfileError("Phone number is required.");
+      return;
+    }
+    if (!PHONE_REGEX.test(phoneValue)) {
+      setProfileError("Please enter a valid phone number (7–15 digits).");
+      return;
+    }
+
     const res = await fetch("/api/auth/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: editName || user?.name || "",
-        phone: editPhone,
+        name: nameValue,
+        phone: phoneValue,
       }),
     });
     if (res.ok) {
+      setEditName(null);
+      setEditPhone(null);
       await refreshAuth(false);
       setProfileMsg("Profile updated!");
       window.setTimeout(() => setProfileMsg(null), 2000);
+    } else {
+      const data = await res.json().catch(() => null);
+      setProfileError(data?.error ?? "Unable to update profile.");
     }
   };
 
@@ -490,27 +521,59 @@ export function ProfileView() {
                 Account Details
               </h2>
               <div>
-                <label className="block text-[10px] uppercase tracking-widest font-bold font-brand-mono text-neutral-500 mb-1">
+                <label
+                  htmlFor="profile-name"
+                  className="block text-[10px] uppercase tracking-widest font-bold font-brand-mono text-neutral-500 mb-1"
+                >
                   Full Name
                 </label>
                 <input
+                  id="profile-name"
                   type="text"
-                  defaultValue={user.name}
-                  onChange={(e) => setEditName(e.target.value)}
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  value={editName ?? user.name}
+                  onChange={(e) => {
+                    setEditName(e.target.value);
+                    setProfileError(null);
+                  }}
                   className="w-full h-11 px-4 border border-black/15 rounded-xl text-sm bg-[#faf9f6]"
                 />
               </div>
               <div>
-                <label className="block text-[10px] uppercase tracking-widest font-bold font-brand-mono text-neutral-500 mb-1">
-                  Phone
+                <label
+                  htmlFor="profile-phone"
+                  className="block text-[10px] uppercase tracking-widest font-bold font-brand-mono text-neutral-500 mb-1"
+                >
+                  Phone Number <span className="text-red-600">*</span>
                 </label>
                 <input
+                  id="profile-phone"
                   type="tel"
-                  defaultValue={user.phone ?? ""}
-                  onChange={(e) => setEditPhone(e.target.value)}
+                  inputMode="tel"
+                  required
+                  minLength={7}
+                  maxLength={16}
+                  pattern="[+]?[0-9]{7,15}"
+                  title="Enter a valid phone number (7–15 digits, optional leading +)"
+                  placeholder="e.g. +919876543210"
+                  value={editPhone ?? user.phone ?? ""}
+                  onChange={(e) => {
+                    setEditPhone(sanitizePhoneInput(e.target.value));
+                    setProfileError(null);
+                  }}
                   className="w-full h-11 px-4 border border-black/15 rounded-xl text-sm bg-[#faf9f6]"
                 />
+                <p className="text-[11px] font-brand-mono text-neutral-500 mt-1">
+                  Digits only (7–15 digits, optional leading +).
+                </p>
               </div>
+              {profileError && (
+                <p className="text-xs text-red-600 font-brand-mono font-bold">
+                  {profileError}
+                </p>
+              )}
               {profileMsg && (
                 <p className="text-xs text-emerald-700 font-brand-mono font-bold">
                   {profileMsg}
